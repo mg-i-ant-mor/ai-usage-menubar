@@ -6,6 +6,30 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>AI Usage</title>
         <item>
+            <title>0.5.0.6</title>
+            <pubDate>Wed, 02 Dec 2026 12:39:48 +0000</pubDate>
+            <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
+            <sparkle:version>1006</sparkle:version>
+            <sparkle:shortVersionString>0.5.0.6</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.5.0.6
+
+- New opt-in usage history. Turn on "Record usage history" in Settings, next
+  to Refresh: each refresh records your quota readings in a local database on
+  this Mac, kept for 90 days. Turning it off asks whether to keep or delete
+  what was recorded.
+- New Statistics window, opened from the chart button in the dashboard footer
+  while history is on: usage over time for each quota (session, weekly, …)
+  with one line per plan, peak and times at 100% per plan, and usage by hour
+  and weekday. A zoom bar, the scroll wheel and ⌘ + scroll zoom and move
+  through the period.
+
+This build is signed ad-hoc and not notarized. The first time you open the
+downloaded DMG, right-click the app and choose Open.
+]]></description>
+            <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.5.0.6/AI-Usage.dmg" length="5138887" type="application/octet-stream" sparkle:edSignature="xJzhwEJ1Q2TbQ1DVroo8t4EbsBkUfPoE2TMYMnaisvSzdHRhpElPAcJg35CWO69khhXE0hg2/W1g314LgqKZCw=="/>
+        </item>
+        <item>
             <title>0.5.0.5</title>
             <pubDate>Fri, 27 Nov 2026 15:30:01 +0000</pubDate>
             <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
@@ -76,33 +100,9 @@ downloaded DMG, right-click the app and choose Open.
 ]]></description>
             <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.5.0.2/AI-Usage.dmg" length="4613226" type="application/octet-stream" sparkle:edSignature="W1e3rFK5pEicegIoPypYxcbd4d2Hg/kw6lzze5LsjOkVCpGwcMGExiVwglIC4YbPc9VS8HmgfhjpGQOxA8CJDQ=="/>
         </item>
-        <item>
-            <title>0.5.0.1</title>
-            <pubDate>Tue, 24 Nov 2026 10:26:13 +0100</pubDate>
-            <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
-            <sparkle:version>1001</sparkle:version>
-            <sparkle:shortVersionString>0.5.0.1</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.5.0.1
-
-First release of the mg-i-ant-mor fork, built on AI Usage 0.5.0. From this
-version on, updates come from this fork's feed, signed with the fork's own
-Sparkle key.
-
-- Forecast when a limit runs out, using your working hours.
-- Track more than one Claude account, each identified by its keychain login.
-- Show a detailed tooltip, with limit icons colored by how much is used.
-- Show a daily budget until each long limit resets, and mark the on-pace point
-  on each limit's bar.
-
-This build is signed ad-hoc and not notarized. The first time you open the
-downloaded DMG, right-click the app and choose Open.
-]]></description>
-            <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.5.0.1/AI-Usage.dmg" length="4613686" type="application/octet-stream" sparkle:edSignature="iZg/Q/SVZp82Lthh9iTRtOU+NnlJ98FrutW5OWcXfc1zKsRRDzZY4vvLmVeMjXmnLNFGLkEr9QRuAMP4LlsUAQ=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: SosnzAmBWGo/DWtvgGB5sqVOIJLaAfp8M53PWA1z6Yhf+/2SUIfj0+Dpsm9NdFaEsuLVwqax+TIGTXrmPYgwBw==
-length: 6251
+edSignature: r8D8e/vCh5LL2AwznG3H96q+fbBT4TYtEhUwxnTZN7Gw0NwefpmpF6fTbaDcLzlRd3ZvEu2f29l66E3SwO28Dw==
+length: 6356
 -->
