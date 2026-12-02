@@ -10,6 +10,8 @@ struct DashboardView: View {
     let isCheckingForUpdates: Bool
     var checkForUpdates: @MainActor () -> Void = {}
     var openSettings: @MainActor () -> Void = {}
+    /// Nil hides the Statistics button: history is off.
+    var openStatistics: (@MainActor () -> Void)? = nil
     var providerOrder: [ProviderID] = ProviderID.allCases
 
     var body: some View {
@@ -84,6 +86,15 @@ struct DashboardView: View {
                 .help(isRefreshing ? "Refreshing usage" : "Refresh now")
                 .disabled(isRefreshing)
 
+                if let openStatistics {
+                    Button(action: openStatistics) {
+                        StatisticsButtonLabel()
+                    }
+                    .help("Statistics")
+                    .accessibilityLabel("Statistics")
+                    .accessibilityHint("Opens the usage statistics window")
+                }
+
                 Button(action: openSettings) {
                     SettingsButtonLabel()
                 }
@@ -114,6 +125,15 @@ struct DashboardView: View {
 
     private var isRefreshing: Bool {
         store.states.values.contains(where: \.isRefreshing)
+    }
+}
+
+struct StatisticsButtonLabel: View {
+    var body: some View {
+        Image(systemName: "chart.xyaxis.line")
+            .font(.system(size: RefreshButtonLabel.symbolSize, weight: .medium))
+            .frame(width: RefreshButtonLabel.size, height: RefreshButtonLabel.size)
+            .contentShape(Circle())
     }
 }
 

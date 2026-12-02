@@ -91,6 +91,13 @@ final class AppPreferences {
         }
     }
 
+    /// Record quota readings locally for the Statistics window. Off by default.
+    var recordsUsageHistory: Bool {
+        didSet {
+            defaults.set(recordsUsageHistory, forKey: Key.recordsUsageHistory)
+        }
+    }
+
     var workSchedule: WorkSchedule {
         didSet {
             defaults.set(Self.encode(workSchedule), forKey: Key.workSchedule)
@@ -240,6 +247,7 @@ final class AppPreferences {
             in: defaults
         ) ?? .fiveMinutes
         countsWorkingHoursOnly = defaults.bool(forKey: Key.countsWorkingHoursOnly)
+        recordsUsageHistory = defaults.bool(forKey: Key.recordsUsageHistory)
         workSchedule = Self.decode(
             WorkSchedule.self,
             forKey: Key.workSchedule,
@@ -605,6 +613,7 @@ final class AppPreferences {
         static let usageDisplayMode = "usageDisplayMode"
         static let refreshInterval = "refreshInterval"
         static let countsWorkingHoursOnly = "countsWorkingHoursOnly.v1"
+        static let recordsUsageHistory = "recordsUsageHistory.v1"
         static let workSchedule = "workSchedule.v1"
     }
 }

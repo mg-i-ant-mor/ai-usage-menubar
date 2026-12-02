@@ -300,6 +300,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
+    private lazy var statisticsWindow = StatisticsWindowController(store: store)
     private var panelRoute: MenuBarPanelRoute = .dashboard
     private var isStarted = false
     private var toggleGate = PanelToggleGate()
@@ -372,6 +373,11 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         showPanel(route: .settings)
     }
 
+    private func showStatistics() {
+        popover?.performClose(nil)
+        statisticsWindow.show()
+    }
+
     private func showDashboard() {
         showPanel(route: .dashboard)
     }
@@ -418,6 +424,9 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
                     updateController: updateController,
                     openSettings: { [weak self] in
                         self?.showSettings()
+                    },
+                    openStatistics: { [weak self] in
+                        self?.showStatistics()
                     }
                 )
             )
@@ -478,6 +487,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
         store.setTrackedProviders(preferences.trackedProviderIDs)
         store.setWorkSchedule(preferences.activeWorkSchedule)
+        store.setRecordsUsageHistory(preferences.recordsUsageHistory)
         let state = withObservationTracking {
             (
                 groups: store.menuBarProviderReadings(
@@ -495,7 +505,8 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
                 ),
                 workSchedule: preferences.activeWorkSchedule,
                 trackedProviders: preferences.trackedProviderIDs,
-                refreshInterval: preferences.refreshInterval
+                refreshInterval: preferences.refreshInterval,
+                recordsUsageHistory: preferences.recordsUsageHistory
             )
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -505,6 +516,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
 
         store.setTrackedProviders(state.trackedProviders)
         store.setRefreshInterval(state.refreshInterval)
+        store.setRecordsUsageHistory(state.recordsUsageHistory)
         updateStatusItem(with: state.groups, tooltipGroups: state.tooltipGroups)
     }
 
@@ -559,6 +571,7 @@ private struct DashboardRootView: View {
     @Bindable var preferences: AppPreferences
     @Bindable var updateController: UpdateController
     let openSettings: @MainActor () -> Void
+    let openStatistics: @MainActor () -> Void
 
     var body: some View {
         DashboardView(
@@ -570,6 +583,9 @@ private struct DashboardRootView: View {
             isCheckingForUpdates: updateController.isChecking,
             checkForUpdates: updateController.checkForUpdates,
             openSettings: openSettings,
+            openStatistics: preferences.recordsUsageHistory && store.usageHistory != nil
+                ? openStatistics
+                : nil,
             providerOrder: preferences.providerOrder
         )
         .environment(\.workSchedule, preferences.activeWorkSchedule)

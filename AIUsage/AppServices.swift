@@ -12,7 +12,10 @@ final class AppServices {
         self.preferences = preferences
         store = UsageStore(
             refreshInterval: preferences.refreshInterval,
-            trackedProviderIDs: preferences.trackedProviderIDs
+            trackedProviderIDs: preferences.trackedProviderIDs,
+            // The test host starts without the updater and must not touch the real history.
+            usageHistory: startingUpdater ? UsageHistory() : nil,
+            recordsUsageHistory: preferences.recordsUsageHistory
         )
         launchAtLogin = LaunchAtLoginController()
         updateController = UpdateController(startingUpdater: startingUpdater)

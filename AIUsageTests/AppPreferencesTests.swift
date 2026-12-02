@@ -52,6 +52,15 @@ final class AppPreferencesTests: XCTestCase {
     }
 
     @MainActor
+    func testUsageHistoryIsOffByDefaultAndPersists() {
+        XCTAssertFalse(AppPreferences(defaults: defaults).recordsUsageHistory)
+
+        AppPreferences(defaults: defaults).recordsUsageHistory = true
+
+        XCTAssertTrue(AppPreferences(defaults: defaults).recordsUsageHistory)
+    }
+
+    @MainActor
     func testWorkingHoursAreOffByDefaultAndPersist() {
         let preferences = AppPreferences(defaults: defaults)
         XCTAssertFalse(preferences.countsWorkingHoursOnly)
