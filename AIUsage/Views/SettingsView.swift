@@ -185,14 +185,20 @@ struct SettingsView: View {
                     Text("Refresh")
                         .foregroundStyle(.secondary)
 
-                    Picker("Refresh", selection: $preferences.refreshInterval) {
-                        ForEach(RefreshIntervalOption.allCases) { option in
-                            Text(option.title)
-                                .tag(option)
+                    // History records on each refresh, so its switch sits here:
+                    // a row of its own would not fit below a 900-point menu bar.
+                    HStack(spacing: 18) {
+                        Picker("Refresh", selection: $preferences.refreshInterval) {
+                            ForEach(RefreshIntervalOption.allCases) { option in
+                                Text(option.title)
+                                    .tag(option)
+                            }
                         }
+                        .labelsHidden()
+                        .frame(width: 180, alignment: .leading)
+
+                        UsageHistorySettings(store: store, preferences: preferences)
                     }
-                    .labelsHidden()
-                    .frame(width: 180, alignment: .leading)
                 }
 
                 GridRow {
@@ -269,6 +275,41 @@ struct SettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
+        }
+    }
+}
+
+/// Whether quota readings are recorded for the Statistics window. Turning it
+/// off asks whether to keep what was recorded.
+private struct UsageHistorySettings: View {
+    let store: UsageStore
+    @Bindable var preferences: AppPreferences
+    @State private var isConfirmingDeletion = false
+
+    var body: some View {
+        Toggle(
+            "Record usage history",
+            isOn: Binding(
+                get: { preferences.recordsUsageHistory },
+                set: { isOn in
+                    preferences.recordsUsageHistory = isOn
+                    if !isOn { isConfirmingDeletion = true }
+                }
+            )
+        )
+        .toggleStyle(.switch)
+        .controlSize(.small)
+        .help("Stored only on this Mac, for 90 days. Shown in the Statistics window.")
+        .confirmationDialog(
+            "Keep the recorded usage history?",
+            isPresented: $isConfirmingDeletion
+        ) {
+            Button("Keep History") {}
+            Button("Delete History", role: .destructive) {
+                Task { await store.deleteUsageHistory() }
+            }
+        } message: {
+            Text("Recording has stopped. Kept history shows again if you turn it back on.")
         }
     }
 }

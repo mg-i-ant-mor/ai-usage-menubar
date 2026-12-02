@@ -85,6 +85,9 @@ final class UsageStore {
     private(set) var lastSuccessfulRefreshAt: Date?
     private(set) var refreshInterval: RefreshIntervalOption
     private(set) var workSchedule: WorkSchedule?
+    private(set) var recordsUsageHistory: Bool
+    /// Nil where history is never recorded, as in tests that do not ask for it.
+    let usageHistory: UsageHistory?
 
     private let providers: [any UsageProvider]
     private let availabilityChecker: any ProviderAvailabilityChecking
@@ -110,8 +113,12 @@ final class UsageStore {
             SystemProviderAvailabilityChecker(),
         refreshInterval: RefreshIntervalOption = .fiveMinutes,
         trackedProviderIDs: Set<ProviderID> = Set(ProviderID.allCases),
-        workSchedule: WorkSchedule? = nil
+        workSchedule: WorkSchedule? = nil,
+        usageHistory: UsageHistory? = nil,
+        recordsUsageHistory: Bool = false
     ) {
+        self.usageHistory = usageHistory
+        self.recordsUsageHistory = recordsUsageHistory
         self.providers = providers
         self.availabilityChecker = availabilityChecker
         self.refreshInterval = refreshInterval
@@ -169,6 +176,15 @@ final class UsageStore {
             guard let snapshot = states[provider]?.snapshot else { continue }
             states[provider]?.snapshot = snapshot.paced(previous: snapshot, schedule: schedule)
         }
+    }
+
+    func setRecordsUsageHistory(_ records: Bool) {
+        recordsUsageHistory = records
+    }
+
+    /// Removes every recorded sample and the database files.
+    func deleteUsageHistory() async {
+        await usageHistory?.deleteAll()
     }
 
     func refreshNow() {
@@ -241,8 +257,12 @@ final class UsageStore {
                 return results
             }
 
-            guard !Task.isCancelled else { return }
-            self?.applyFetchResults(fetchResults)
+            guard !Task.isCancelled,
+                  let samples = self?.applyFetchResults(fetchResults) else { return }
+            if !samples.isEmpty, self?.recordsUsageHistory == true,
+               let history = self?.usageHistory {
+                await history.record(samples)
+            }
         }
         refreshTask = task
         await task.value
@@ -403,9 +423,11 @@ final class UsageStore {
         }
     }
 
-    private func applyFetchResults(_ fetchResults: [FetchResult]) {
+    /// Applies the results and returns the samples history should record.
+    private func applyFetchResults(_ fetchResults: [FetchResult]) -> [UsageSample] {
         lastAttemptAt = Date()
         var successfulDates: [Date] = []
+        var samples: [UsageSample] = []
 
         for fetchResult in fetchResults {
             guard trackedProviderIDs.contains(fetchResult.provider) else {
@@ -421,6 +443,7 @@ final class UsageStore {
                 state.snapshot = snapshot.paced(previous: state.snapshot, schedule: workSchedule)
                 state.failure = nil
                 successfulDates.append(snapshot.fetchedAt)
+                samples += snapshot.usageSamples
             case .failure(let failure):
                 if !failure.preservesLastGood {
                     state.snapshot = nil
@@ -433,6 +456,7 @@ final class UsageStore {
         if let latest = successfulDates.max() {
             lastSuccessfulRefreshAt = latest
         }
+        return samples
     }
 
     private func cancelRefresh() {
