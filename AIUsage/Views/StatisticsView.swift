@@ -263,7 +263,8 @@ struct StatisticsView: View {
                 }
             }
         }
-        .chartForegroundStyleScale(range: Gradient(colors: [
+        // Fixed domain from 0: with no usage yet every cell stays empty, not full colour.
+        .chartForegroundStyleScale(domain: 0...max(usage.values.max() ?? 0, 1), range: Gradient(colors: [
             Color.secondary.opacity(0.08), UsagePalette.accent
         ]))
         .chartXScale(domain: 0...24)
