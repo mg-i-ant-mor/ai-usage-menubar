@@ -63,6 +63,8 @@ struct StatisticsView: View {
     @State private var hiddenAccounts: Set<UsageAccount> = []
     @State private var period: StatisticsPeriod = .week
     @State private var heatmapKind: QuotaKind?
+    /// The zoomed part of the period, as fractions of it.
+    @State private var visibleRange: ClosedRange<Double> = 0...1
 
     private static let palette: [Color] = [
         .blue, .orange, .green, .purple, .pink, .teal, .yellow, .red, .indigo, .mint
@@ -105,11 +107,43 @@ struct StatisticsView: View {
         accounts.filter { !hiddenAccounts.contains($0) }
     }
 
-    /// Samples of the selected plans within the period.
-    private var periodSamples: [UsageSample] {
-        let start = Date().addingTimeInterval(-period.duration)
+    /// The zoomed part of the period that every chart shows.
+    private func visibleInterval(now: Date) -> DateInterval {
+        let start = now.addingTimeInterval(-period.duration)
+        return DateInterval(
+            start: start.addingTimeInterval(visibleRange.lowerBound * period.duration),
+            end: start.addingTimeInterval(visibleRange.upperBound * period.duration)
+        )
+    }
+
+    /// Samples of the selected plans in the whole period, by series. Each
+    /// series is cut to `visible`, starting from the last reading before it so
+    /// its line reaches the left edge even across a gap.
+    private func seriesSamples(now: Date, visible: DateInterval) -> [UsageSeries: [UsageSample]] {
+        let periodStart = now.addingTimeInterval(-period.duration)
         let selected = Set(selectedAccounts)
-        return model.samples.filter { $0.time >= start && selected.contains($0.series.usageAccount) }
+        let inPeriod = model.samples.filter {
+            $0.time >= periodStart && selected.contains($0.series.usageAccount)
+        }
+        return Dictionary(grouping: inPeriod, by: \.series).mapValues { samples in
+            Self.cut(samples, to: visible)
+        }
+    }
+
+    nonisolated static func cut(_ samples: [UsageSample], to interval: DateInterval) -> [UsageSample] {
+        var result = samples.filter { interval.contains($0.time) }
+        if let before = samples.last(where: { $0.time < interval.start }) {
+            result.insert(
+                UsageSample(
+                    time: interval.start,
+                    series: before.series,
+                    usedPercent: before.usedPercent,
+                    resetsAt: before.resetsAt
+                ),
+                at: 0
+            )
+        }
+        return result
     }
 
     private static func sortedKinds(_ kinds: Set<QuotaKind>) -> [QuotaKind] {
@@ -135,25 +169,61 @@ struct StatisticsView: View {
     // MARK: - Layout
 
     private var content: some View {
-        let samples = periodSamples
-        let bySeries = Dictionary(grouping: samples, by: \.series)
+        let now = Date()
+        let interval = visibleInterval(now: now)
+        // Sections come from the whole period, so zooming into a gap keeps them.
+        let bySeries = seriesSamples(now: now, visible: interval)
         let kinds = Self.sortedKinds(Set(bySeries.keys.map(\.kind)))
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 filters
+                zoomBar(interval)
                 if kinds.isEmpty {
                     Text(selectedAccounts.isEmpty ? "Select at least one plan." : "No readings in this period.")
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(kinds, id: \.self) { kind in
-                        kindSection(kind, series: bySeries.filter { $0.key.kind == kind })
+                        kindSection(kind, series: bySeries.filter { $0.key.kind == kind }, interval: interval)
                     }
                     fullSection(bySeries)
                     heatmapSection(bySeries, kinds: kinds)
                 }
             }
             .padding(20)
+        }
+        .onChange(of: period) { visibleRange = 0...1 }
+    }
+
+    private func zoomBar(_ interval: DateInterval) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Button {
+                    visibleRange = 0...1
+                } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                }
+                .buttonStyle(.borderless)
+                .disabled(visibleRange == 0...1)
+                .help("Show the whole period")
+                .accessibilityLabel("Reset zoom")
+
+                TimeRangeSlider(range: $visibleRange)
+                    // Wheel zooms around the pointer, horizontal scroll pans.
+                    .background(ScrollWheelReader { event, x, width in
+                        if abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX) {
+                            visibleRange = visibleRange.zoomed(by: event.zoomFactor, around: x / width)
+                        } else {
+                            visibleRange = visibleRange.panned(by: event.panPoints / width)
+                        }
+                        return true
+                    })
+            }
+            Text("\(interval.start, format: .dateTime.day().month().hour().minute()) – \(interval.end, format: .dateTime.day().month().hour().minute())")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .padding(.leading, 28)
         }
     }
 
@@ -204,7 +274,11 @@ struct StatisticsView: View {
 
     // MARK: - One quota kind
 
-    private func kindSection(_ kind: QuotaKind, series: [UsageSeries: [UsageSample]]) -> some View {
+    private func kindSection(
+        _ kind: QuotaKind,
+        series: [UsageSeries: [UsageSample]],
+        interval: DateInterval
+    ) -> some View {
         let plans = series.keys.map(\.usageAccount).sorted { Self.sortKey($0) < Self.sortKey($1) }
 
         return section(kind.title) {
@@ -222,6 +296,14 @@ struct StatisticsView: View {
                     }
                 }
             }
+            .chartXScale(domain: interval.start...interval.end)
+            .chartOverlay { proxy in
+                GeometryReader { geometry in
+                    Color.clear.background(ScrollWheelReader { event, x, _ in
+                        chartScroll(event, x: x, proxy: proxy, geometry: geometry)
+                    })
+                }
+            }
             .chartYScale(domain: 0...100)
             .chartYAxis {
                 AxisMarks(values: [0, 25, 50, 75, 100]) { value in
@@ -233,6 +315,27 @@ struct StatisticsView: View {
 
             summaryGrid(plans: plans, kind: kind, series: series)
         }
+    }
+
+    /// Horizontal scroll pans; ⌘ + wheel zooms around the pointer. A plain
+    /// wheel is left to scroll the page.
+    private func chartScroll(
+        _ event: NSEvent,
+        x: CGFloat,
+        proxy: ChartProxy,
+        geometry: GeometryProxy
+    ) -> Bool {
+        guard let plotFrame = proxy.plotFrame else { return false }
+        let plot = geometry[plotFrame]
+        let span = visibleRange.upperBound - visibleRange.lowerBound
+        if abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) {
+            visibleRange = visibleRange.panned(by: event.panPoints / plot.width * span)
+            return true
+        }
+        guard event.modifierFlags.contains(.command) else { return false }
+        let anchor = visibleRange.lowerBound + span * min(max((x - plot.minX) / plot.width, 0), 1)
+        visibleRange = visibleRange.zoomed(by: event.zoomFactor, around: anchor)
+        return true
     }
 
     private func summaryGrid(
