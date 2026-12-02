@@ -44,20 +44,38 @@ enum StatisticsPeriod: String, CaseIterable, Identifiable {
     }
 }
 
+/// One account of one provider: a "plan" in the Statistics window.
+struct UsageAccount: Hashable {
+    let provider: ProviderID
+    let account: String
+}
+
+extension UsageSeries {
+    var usageAccount: UsageAccount { UsageAccount(provider: provider, account: account) }
+}
+
 struct StatisticsView: View {
     let model: StatisticsModel
     let store: UsageStore
     var calendar: Calendar = .current
 
-    @State private var selection: UsageSeries?
+    /// Plans the user turned off; new plans show by default.
+    @State private var hiddenAccounts: Set<UsageAccount> = []
     @State private var period: StatisticsPeriod = .week
+    @State private var heatmapKind: QuotaKind?
+
+    private static let palette: [Color] = [
+        .blue, .orange, .green, .purple, .pink, .teal, .yellow, .red, .indigo, .mint
+    ]
+    /// Quotas listed first; the rest follow by title.
+    private static let kindOrder: [QuotaKind] = [.session, .weekly, .daily, .sonnet, .fable]
 
     var body: some View {
         Group {
             if !model.hasLoaded {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if allSeries.isEmpty {
+            } else if model.samples.isEmpty {
                 ContentUnavailableView(
                     "No History Yet",
                     systemImage: "chart.xyaxis.line",
@@ -72,56 +90,67 @@ struct StatisticsView: View {
 
     // MARK: - Data
 
-    private var allSeries: [UsageSeries] {
-        Set(model.samples.map(\.series)).sorted { Self.sortKey($0) < Self.sortKey($1) }
+    /// Every plan with history, in provider order, the default login first.
+    private var accounts: [UsageAccount] {
+        Set(model.samples.map(\.series.usageAccount)).sorted { Self.sortKey($0) < Self.sortKey($1) }
     }
 
-    /// Provider order, then the default login first, then account and quota.
-    private static func sortKey(_ series: UsageSeries) -> String {
-        let provider = ProviderID.allCases.firstIndex(of: series.provider) ?? 0
-        let isOther = series.account == series.provider.rawValue ? 0 : 1
-        return "\(provider)|\(isOther)|\(series.account)|\(series.kind.title)"
+    private static func sortKey(_ account: UsageAccount) -> String {
+        let provider = ProviderID.allCases.firstIndex(of: account.provider) ?? 0
+        let isOther = account.account == account.provider.rawValue ? 0 : 1
+        return "\(provider)|\(isOther)|\(account.account)"
     }
 
-    private var series: UsageSeries? {
-        selection.flatMap { allSeries.contains($0) ? $0 : nil } ?? allSeries.first
+    private var selectedAccounts: [UsageAccount] {
+        accounts.filter { !hiddenAccounts.contains($0) }
     }
 
-    private var samples: [UsageSample] {
-        guard let series else { return [] }
+    /// Samples of the selected plans within the period.
+    private var periodSamples: [UsageSample] {
         let start = Date().addingTimeInterval(-period.duration)
-        return model.samples.filter { $0.series == series && $0.time >= start }
+        let selected = Set(selectedAccounts)
+        return model.samples.filter { $0.time >= start && selected.contains($0.series.usageAccount) }
     }
 
-    private func title(for series: UsageSeries) -> String {
-        var parts = [series.provider.displayName]
-        if series.account != series.provider.rawValue {
-            let name = store.states[series.provider]?.accounts.first { $0.id == series.account }?.name
-            parts.append(name ?? URL(fileURLWithPath: series.account).lastPathComponent)
+    private static func sortedKinds(_ kinds: Set<QuotaKind>) -> [QuotaKind] {
+        kinds.sorted {
+            let lhs = kindOrder.firstIndex(of: $0) ?? kindOrder.count
+            let rhs = kindOrder.firstIndex(of: $1) ?? kindOrder.count
+            return lhs != rhs ? lhs < rhs : $0.title < $1.title
         }
-        parts.append(series.kind.title)
-        return parts.joined(separator: " · ")
+    }
+
+    private func title(for account: UsageAccount) -> String {
+        let accountState = store.states[account.provider]?.accounts.first { $0.id == account.account }
+        let isDefault = account.account == account.provider.rawValue
+        let name = accountState?.name
+            ?? (isDefault ? nil : URL(fileURLWithPath: account.account).lastPathComponent)
+        return [account.provider.displayName, name].compactMap(\.self).joined(separator: " · ")
+    }
+
+    private func color(for account: UsageAccount) -> Color {
+        Self.palette[(accounts.firstIndex(of: account) ?? 0) % Self.palette.count]
     }
 
     // MARK: - Layout
 
     private var content: some View {
-        let samples = self.samples
-        let cycles = UsageStatistics.cycles(samples)
-        let full = cycles.filter { $0.fullAt != nil }
+        let samples = periodSamples
+        let bySeries = Dictionary(grouping: samples, by: \.series)
+        let kinds = Self.sortedKinds(Set(bySeries.keys.map(\.kind)))
 
         return ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 28) {
                 filters
-                summary(samples: samples, cycles: cycles, full: full)
-                if samples.isEmpty {
-                    Text("No readings in this period.")
+                if kinds.isEmpty {
+                    Text(selectedAccounts.isEmpty ? "Select at least one plan." : "No readings in this period.")
                         .foregroundStyle(.secondary)
                 } else {
-                    section("Usage over time") { usageChart(samples: samples, cycles: cycles) }
-                    section("Peak per reset cycle") { peakChart(cycles: cycles) }
-                    section("Times at 100%") { fullList(full) }
-                    section("Usage by hour") { heatmap(samples: samples) }
+                    ForEach(kinds, id: \.self) { kind in
+                        kindSection(kind, series: bySeries.filter { $0.key.kind == kind })
+                    }
+                    fullSection(bySeries)
+                    heatmapSection(bySeries, kinds: kinds)
                 }
             }
             .padding(20)
@@ -129,112 +158,145 @@ struct StatisticsView: View {
     }
 
     private var filters: some View {
-        HStack {
-            Picker("Quota", selection: Binding(get: { series }, set: { selection = $0 })) {
-                ForEach(allSeries, id: \.self) { series in
-                    Text(title(for: series)).tag(Optional(series))
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Plans")
+                    .font(.headline)
+                Spacer()
+                Picker("Period", selection: $period) {
+                    ForEach(StatisticsPeriod.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 220)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(accounts, id: \.self) { account in
+                        Toggle(isOn: Binding(
+                            get: { !hiddenAccounts.contains(account) },
+                            set: { isOn in
+                                if isOn { hiddenAccounts.remove(account) } else { hiddenAccounts.insert(account) }
+                            }
+                        )) {
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(color(for: account))
+                                    .frame(width: 8, height: 8)
+                                Text(title(for: account))
+                            }
+                        }
+                        .toggleStyle(.button)
+                    }
                 }
             }
-            .frame(maxWidth: 360)
-
-            Spacer()
-
-            Picker("Period", selection: $period) {
-                ForEach(StatisticsPeriod.allCases) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 220)
         }
-    }
-
-    private func summary(
-        samples: [UsageSample],
-        cycles: [UsageStatistics.Cycle],
-        full: [UsageStatistics.Cycle]
-    ) -> some View {
-        HStack(spacing: 12) {
-            tile("Peak", samples.map(\.usedPercent).max().map { "\(Int($0.rounded()))%" } ?? "–")
-            tile("Times at 100%", "\(full.count)")
-            tile("Reset cycles", "\(cycles.count)")
-            tile("Readings", "\(samples.count)")
-        }
-    }
-
-    private func tile(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.title2.weight(.semibold).monospacedDigit())
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
     }
 
     private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text(title)
                 .font(.headline)
             content()
         }
     }
 
-    // MARK: - Charts
+    // MARK: - One quota kind
 
-    private func usageChart(samples: [UsageSample], cycles: [UsageStatistics.Cycle]) -> some View {
-        Chart {
-            ForEach(cycles.dropFirst()) { cycle in
-                RuleMark(x: .value("Reset", cycle.start))
-                    .foregroundStyle(.secondary.opacity(0.5))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+    private func kindSection(_ kind: QuotaKind, series: [UsageSeries: [UsageSample]]) -> some View {
+        let plans = series.keys.map(\.usageAccount).sorted { Self.sortKey($0) < Self.sortKey($1) }
+
+        return section(kind.title) {
+            Chart {
+                ForEach(plans, id: \.self) { account in
+                    let samples = series[UsageSeries(provider: account.provider, account: account.account, kind: kind)] ?? []
+                    ForEach(samples, id: \.time) { sample in
+                        LineMark(
+                            x: .value("Time", sample.time),
+                            y: .value("Used", sample.usedPercent),
+                            series: .value("Plan", title(for: account))
+                        )
+                        .interpolationMethod(.stepEnd)
+                        .foregroundStyle(color(for: account))
+                    }
+                }
             }
-            ForEach(samples, id: \.time) { sample in
-                LineMark(x: .value("Time", sample.time), y: .value("Used", sample.usedPercent))
-                    .interpolationMethod(.stepEnd)
-                    .foregroundStyle(UsagePalette.accent)
+            .chartYScale(domain: 0...100)
+            .chartYAxis {
+                AxisMarks(values: [0, 25, 50, 75, 100]) { value in
+                    AxisGridLine()
+                    AxisValueLabel { Text("\(value.as(Int.self) ?? 0)%") }
+                }
             }
+            .frame(height: 180)
+
+            summaryGrid(plans: plans, kind: kind, series: series)
         }
-        .chartYScale(domain: 0...100)
-        .chartYAxis {
-            AxisMarks(values: [0, 25, 50, 75, 100]) { value in
-                AxisGridLine()
-                AxisValueLabel { Text("\(value.as(Int.self) ?? 0)%") }
-            }
-        }
-        .frame(height: 200)
     }
 
-    private func peakChart(cycles: [UsageStatistics.Cycle]) -> some View {
-        Chart(cycles) { cycle in
-            BarMark(
-                // One evenly spaced bar per cycle, labelled by when it started.
-                x: .value("Cycle", cycle.start.formatted(.dateTime.day().month(.abbreviated).hour())),
-                y: .value("Peak", cycle.peak)
-            )
-            .foregroundStyle(cycle.peak >= 100 ? UsagePalette.critical : UsagePalette.accent)
+    private func summaryGrid(
+        plans: [UsageAccount],
+        kind: QuotaKind,
+        series: [UsageSeries: [UsageSample]]
+    ) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 4) {
+            GridRow {
+                Text("Plan")
+                Text("Peak").gridColumnAlignment(.trailing)
+                Text("Avg peak / cycle").gridColumnAlignment(.trailing)
+                Text("Times at 100%").gridColumnAlignment(.trailing)
+                Text("Cycles").gridColumnAlignment(.trailing)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+            ForEach(plans, id: \.self) { account in
+                let samples = series[UsageSeries(provider: account.provider, account: account.account, kind: kind)] ?? []
+                let cycles = UsageStatistics.cycles(samples)
+                let peaks = cycles.map(\.peak)
+                GridRow {
+                    HStack(spacing: 5) {
+                        Circle().fill(color(for: account)).frame(width: 8, height: 8)
+                        Text(title(for: account))
+                    }
+                    Text(Self.percent(peaks.max()))
+                    Text(Self.percent(peaks.isEmpty ? nil : peaks.reduce(0, +) / Double(peaks.count)))
+                    Text("\(cycles.filter { $0.fullAt != nil }.count)")
+                    Text("\(cycles.count)")
+                }
+                .monospacedDigit()
+            }
         }
-        .chartYScale(domain: 0...100)
-        .frame(height: 160)
     }
 
-    @ViewBuilder
-    private func fullList(_ full: [UsageStatistics.Cycle]) -> some View {
-        if full.isEmpty {
-            Text("Never full in this period.")
-                .foregroundStyle(.secondary)
-        } else {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(full) { cycle in
-                    if let fullAt = cycle.fullAt {
-                        HStack {
-                            Text(fullAt, format: .dateTime.weekday(.abbreviated).day().month().hour().minute())
-                            if let reset = cycle.resetsAt {
-                                Text("· reset \(reset, format: .dateTime.weekday(.abbreviated).hour().minute())")
-                                    .foregroundStyle(.secondary)
-                            }
+    private static func percent(_ value: Double?) -> String {
+        value.map { "\(Int($0.rounded()))%" } ?? "–"
+    }
+
+    // MARK: - Across kinds
+
+    private func fullSection(_ bySeries: [UsageSeries: [UsageSample]]) -> some View {
+        let hits = bySeries.flatMap { series, samples in
+            UsageStatistics.timesFull(samples).compactMap { cycle in
+                cycle.fullAt.map { (series: series, at: $0) }
+            }
+        }
+        .sorted { $0.at > $1.at }
+
+        return section("Times at 100%") {
+            if hits.isEmpty {
+                Text("Never full in this period.")
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    // Plans read in one refresh share a time, so it is not unique.
+                    ForEach(Array(hits.enumerated()), id: \.offset) { _, hit in
+                        HStack(spacing: 5) {
+                            Circle().fill(color(for: hit.series.usageAccount)).frame(width: 8, height: 8)
+                            Text("\(title(for: hit.series.usageAccount)) · \(hit.series.kind.title)")
+                            Text(hit.at, format: .dateTime.weekday(.abbreviated).day().month().hour().minute())
+                                .foregroundStyle(.secondary)
                         }
                         .monospacedDigit()
                     }
@@ -243,8 +305,31 @@ struct StatisticsView: View {
         }
     }
 
-    private func heatmap(samples: [UsageSample]) -> some View {
-        let usage = UsageStatistics.hourlyUsage(samples, calendar: calendar)
+    private func heatmapSection(_ bySeries: [UsageSeries: [UsageSample]], kinds: [QuotaKind]) -> some View {
+        let kind = heatmapKind.flatMap { kinds.contains($0) ? $0 : nil } ?? kinds[0]
+        // Summed over the selected plans; one quota at a time, since 5h and
+        // weekly percentages do not add up.
+        var usage: [UsageStatistics.HourCell: Double] = [:]
+        for (series, samples) in bySeries where series.kind == kind {
+            usage.merge(UsageStatistics.hourlyUsage(samples, calendar: calendar), uniquingKeysWith: +)
+        }
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Usage by hour")
+                    .font(.headline)
+                Spacer()
+                Picker("Quota", selection: Binding(get: { kind }, set: { heatmapKind = $0 })) {
+                    ForEach(kinds, id: \.self) { Text($0.title).tag($0) }
+                }
+                .labelsHidden()
+                .frame(width: 180)
+            }
+            heatmap(usage)
+        }
+    }
+
+    private func heatmap(_ usage: [UsageStatistics.HourCell: Double]) -> some View {
         // Rows top to bottom from the calendar's first weekday; row 0 is the bottom.
         let weekdays = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
         let names = calendar.shortWeekdaySymbols
