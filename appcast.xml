@@ -6,6 +6,23 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>AI Usage</title>
         <item>
+            <title>0.6.0.2</title>
+            <pubDate>Tue, 08 Dec 2026 19:15:05 +0000</pubDate>
+            <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
+            <sparkle:version>1008</sparkle:version>
+            <sparkle:shortVersionString>0.6.0.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.6.0.2
+
+- The Statistics window is much faster: opening it, switching period, zooming
+  and scrolling the charts no longer lag, even with weeks of history.
+
+This build is signed ad-hoc and not notarized. The first time you open the
+downloaded DMG, right-click the app and choose Open.
+]]></description>
+            <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.6.0.2/AI-Usage.dmg" length="5395314" type="application/octet-stream" sparkle:edSignature="vVC2Nf/5F1jsjHt7dbrt0viTPVnuhzC9tNe9M1mZv+772jnXIhFVYXQVf9V6JGLPHW7ab8h+XdM7140s6/eiDA=="/>
+        </item>
+        <item>
             <title>0.6.0.1</title>
             <pubDate>Tue, 08 Dec 2026 18:57:59 +0000</pubDate>
             <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
@@ -99,30 +116,9 @@ downloaded DMG, right-click the app and choose Open.
 ]]></description>
             <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.5.0.4/AI-Usage.dmg" length="4653488" type="application/octet-stream" sparkle:edSignature="VYxXJ+DwzrU/06LMyAMkXVbMG3jGwsdBEuRakgtJaFsEQ6/FFKPywkPNjRtIT7MN98hQkn5usJlevBXJe50ECw=="/>
         </item>
-        <item>
-            <title>0.5.0.3</title>
-            <pubDate>Thu, 26 Nov 2026 20:59:04 +0100</pubDate>
-            <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
-            <sparkle:version>1003</sparkle:version>
-            <sparkle:shortVersionString>0.5.0.3</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.5.0.3
-
-- Pace-aware risk: each limit window gets a confidence-weighted pace zone, and
-  the bar's on-pace tick, the panel hourglass and the menu bar mark risk by that
-  zone. Usage-level colours are muted while the pace is calm, and the panel says
-  when a window is back on pace.
-- The forecast no longer waits for 10% usage and survives stale readings.
-- Claude's own high-usage flag is shown as information, not as a warning.
-
-This build is signed ad-hoc and not notarized. The first time you open the
-downloaded DMG, right-click the app and choose Open.
-]]></description>
-            <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.5.0.3/AI-Usage.dmg" length="4644867" type="application/octet-stream" sparkle:edSignature="mrcxrp6sHJFi/WvoHDGE8Qr4cSXsPqKBXfzW8zFHK/yjPnLet0FJTtRJ7Dd8Yr+nV1aD7Txeyb9GfqAohOXGDw=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: dx4PUmMVyQ73hDzbCso3v6+6KOK2a+7eGtFarLj1Y+0dkaL8ZNW0BU25TiS61cA1k5x2sOyOllhU6P/rKACMCA==
-length: 7632
+edSignature: R/Fb8o2OzckXTMAIBUYfOfmes/qMiJA2+z7DSF4PlvsdZCy8VrWuOEQp0Y5CaSmf1lZ+o7YHU9O0BV17OVQxDw==
+length: 7358
 -->
