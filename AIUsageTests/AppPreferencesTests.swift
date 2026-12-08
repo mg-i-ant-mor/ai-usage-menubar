@@ -494,7 +494,10 @@ final class AppPreferencesTests: XCTestCase {
         let firstUpdatedRun = AppPreferences(defaults: defaults)
         XCTAssertEqual(
             firstUpdatedRun.trackedProviderIDs,
-            [.claude, .cursor, .antigravity, .copilot, .devin, .grok, .kiro, .zai]
+            [
+                .claude, .cursor, .antigravity, .copilot, .devin, .grok, .kiro, .zai,
+                .commandCode, .tokenHarbor
+            ]
         )
 
         firstUpdatedRun.setTracking(false, for: .grok)
@@ -541,7 +544,7 @@ final class AppPreferencesTests: XCTestCase {
         }
         XCTAssertEqual(
             AppPreferences(defaults: defaults).trackedProviderIDs,
-            [.claude, .codex, .kiro, .zai]
+            [.claude, .codex, .kiro, .zai, .commandCode, .tokenHarbor]
         )
     }
 
@@ -558,7 +561,7 @@ final class AppPreferencesTests: XCTestCase {
         let restored = AppPreferences(defaults: defaults)
         XCTAssertEqual(
             restored.trackedProviderIDs,
-            [.claude, .codex, .antigravity, .kiro, .zai]
+            [.claude, .codex, .antigravity, .kiro, .zai, .commandCode, .tokenHarbor]
         )
 
         restored.setTracking(false, for: .zai)
@@ -577,10 +580,37 @@ final class AppPreferencesTests: XCTestCase {
         defaults.set(true, forKey: "zaiProviderAdded.v1")
 
         let updated = AppPreferences(defaults: defaults)
-        XCTAssertEqual(updated.trackedProviderIDs, [.claude, .codex, .kiro])
+        XCTAssertEqual(
+            updated.trackedProviderIDs,
+            [.claude, .codex, .kiro, .commandCode, .tokenHarbor]
+        )
 
         updated.setTracking(false, for: .kiro)
         XCTAssertFalse(AppPreferences(defaults: defaults).isTracking(.kiro))
+    }
+
+    @MainActor
+    func testCommandCodeAndTokenHarborAreSeededOnceForExistingInstallations() throws {
+        // A 0.5.0 installation: every earlier seed ran and was saved.
+        defaults.set(
+            try JSONEncoder().encode([ProviderID.claude, .codex]),
+            forKey: "trackedProviderIDs.v1"
+        )
+        defaults.set(true, forKey: "openUsageProvidersAdded.v1")
+        defaults.set(true, forKey: "seededProvidersRestored.v1")
+        defaults.set(true, forKey: "zaiProviderAdded.v1")
+        defaults.set(true, forKey: "kiroProviderAdded.v1")
+
+        let updated = AppPreferences(defaults: defaults)
+        XCTAssertEqual(
+            updated.trackedProviderIDs,
+            [.claude, .codex, .commandCode, .tokenHarbor]
+        )
+
+        updated.setTracking(false, for: .tokenHarbor)
+        let later = AppPreferences(defaults: defaults)
+        XCTAssertFalse(later.isTracking(.tokenHarbor))
+        XCTAssertTrue(later.isTracking(.commandCode))
     }
 
     @MainActor
@@ -671,6 +701,30 @@ final class AppPreferencesTests: XCTestCase {
     }
 
     @MainActor
+    func testMovingByOffsetSkipsHiddenProviders() {
+        let preferences = AppPreferences(defaults: defaults)
+        let visible: [ProviderID] = [.claude, .cursor]
+
+        preferences.moveProvider(.claude, by: 1, within: visible)
+        XCTAssertEqual(
+            preferences.providerOrder.filter(visible.contains),
+            [.cursor, .claude]
+        )
+        let orderAfterFirstMove = preferences.providerOrder
+
+        // At the end of the visible list, moving down does not step past
+        // trailing hidden providers.
+        preferences.moveProvider(.claude, by: 1, within: visible)
+        XCTAssertEqual(preferences.providerOrder, orderAfterFirstMove)
+
+        preferences.moveProvider(.claude, by: -1, within: visible)
+        XCTAssertEqual(
+            preferences.providerOrder.filter(visible.contains),
+            [.claude, .cursor]
+        )
+    }
+
+    @MainActor
     func testDraggedRowPassesARowOnlyAfterItsMiddle() {
         // A short row above a tall one, as when one provider's metric
         // choices wrap onto a second line.
@@ -723,6 +777,41 @@ final class AppPreferencesTests: XCTestCase {
                 ProviderRowDrag.target(of: .claude, at: pointer, order: order, frames: frames)
             )
         }
+    }
+
+    @MainActor
+    func testDraggedRowIgnoresStaleFramesOfHiddenProviders() {
+        let frames: [ProviderID: CGRect] = [
+            .claude: CGRect(x: 0, y: 0, width: 500, height: 45),
+            .codex: CGRect(x: 0, y: 45, width: 500, height: 45),
+            .cursor: CGRect(x: 0, y: 90, width: 500, height: 45),
+            .antigravity: CGRect(x: 0, y: 135, width: 500, height: 45),
+            .copilot: CGRect(x: 0, y: 45, width: 500, height: 45)
+        ]
+
+        XCTAssertEqual(
+            ProviderRowDrag.target(
+                of: .claude,
+                at: 75,
+                order: [.claude, .copilot],
+                frames: frames
+            ),
+            .copilot
+        )
+
+        // After swapping, visible frames update while hidden rows retain stale
+        // coordinates; dragging at the same pointer position must not flip back.
+        var afterSwap = frames
+        afterSwap[.copilot] = CGRect(x: 0, y: 0, width: 500, height: 45)
+        afterSwap[.claude] = CGRect(x: 0, y: 45, width: 500, height: 45)
+        XCTAssertNil(
+            ProviderRowDrag.target(
+                of: .claude,
+                at: 75,
+                order: [.copilot, .claude],
+                frames: afterSwap
+            )
+        )
     }
 
     @MainActor
