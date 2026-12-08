@@ -16,10 +16,16 @@ actor ClaudeProvider: UsageProvider {
     private let makeAccountProvider: @Sendable (String) -> ClaudeProvider
     private var accountProviders: [String: ClaudeProvider] = [:]
     private var lastAccountSnapshots: [String: ProviderSnapshot] = [:]
+    private var lastReading: (snapshot: ProviderSnapshot, readAt: Date)?
 
     /// Claude Code checks its reset grants only occasionally, and Anthropic
     /// answers a polled grants read with `429`.
     static let resetGrantsInterval: TimeInterval = 60 * 60
+
+    /// Anthropic answers frequent usage reads with an hour of `429`s, so
+    /// Claude is read at most this often. Refreshes in between, Refresh
+    /// included, show the last reading; a new login is read at once.
+    static let minimumReadInterval: TimeInterval = 15 * 60
 
     init(
         authStore: ClaudeAuthStore = ClaudeAuthStore(),
@@ -138,6 +144,9 @@ actor ClaudeProvider: UsageProvider {
                 retryAt: until
             )
         }
+        if let lastReading, !Self.isDue(lastReadAt: lastReading.readAt, now: now) {
+            return lastReading.snapshot
+        }
 
         var expectedGeneration = generation
         if authStore.needsRefresh(state.oauth),
@@ -153,12 +162,12 @@ actor ClaudeProvider: UsageProvider {
             throw ProviderFailure(.authentication, "Claude token is missing. Run `claude` to log in.")
         }
 
-        let readsResetGrants = resetGrantsCheckedAt.map {
+        var readsResetGrants = resetGrantsCheckedAt.map {
             now.timeIntervalSince($0) >= Self.resetGrantsInterval
         } ?? true
-        var response = try await sendUsage(
+        var response = try await readUsage(
             accessToken: accessToken,
-            includingResetGrants: readsResetGrants
+            includingResetGrants: &readsResetGrants
         )
         if let blocked = Self.organizationBlockFailure(response) {
             throw blocked
@@ -178,9 +187,9 @@ actor ClaudeProvider: UsageProvider {
             guard let refreshedToken = nonEmpty(state.oauth.accessToken) else {
                 throw ProviderFailure(.authentication, "Claude session expired.")
             }
-            response = try await sendUsage(
+            response = try await readUsage(
                 accessToken: refreshedToken,
-                includingResetGrants: readsResetGrants
+                includingResetGrants: &readsResetGrants
             )
             if let blocked = Self.organizationBlockFailure(response) {
                 throw blocked
@@ -199,10 +208,6 @@ actor ClaudeProvider: UsageProvider {
 
         if response.statusCode == 429 {
             let failedAt = dateProvider.now()
-            if readsResetGrants {
-                // Retry the grants in an hour; the next read stays plain.
-                resetGrantsCheckedAt = failedAt
-            }
             // Anthropic budgets this endpoint per account and keeps its own
             // penalty, so repeated limits wait progressively longer.
             rateLimitStrikes += 1
@@ -231,8 +236,16 @@ actor ClaudeProvider: UsageProvider {
         )
         rateLimitedUntil = nil
         rateLimitStrikes = 0
+        lastReading = (snapshot, fetchedAt)
         generation = expectedGeneration
         return snapshot
+    }
+
+    /// Whether Claude can be read again. A clock set back reads again too,
+    /// rather than waiting out the change.
+    static func isDue(lastReadAt: Date, now: Date) -> Bool {
+        let age = now.timeIntervalSince(lastReadAt)
+        return age < 0 || age >= minimumReadInterval
     }
 
     /// A `403` that names the organization's own setting. Signing in again or
@@ -328,6 +341,25 @@ actor ClaudeProvider: UsageProvider {
         }
     }
 
+    /// Reads usage, with the reset grants when they are due. Anthropic limits
+    /// the grants read on its own, so a `429` there postpones only the grants
+    /// for an hour and the usage is read again without them.
+    private func readUsage(
+        accessToken: String,
+        includingResetGrants: inout Bool
+    ) async throws -> HTTPResponse {
+        let response = try await sendUsage(
+            accessToken: accessToken,
+            includingResetGrants: includingResetGrants
+        )
+        guard includingResetGrants, response.statusCode == 429 else {
+            return response
+        }
+        resetGrantsCheckedAt = dateProvider.now()
+        includingResetGrants = false
+        return try await sendUsage(accessToken: accessToken, includingResetGrants: false)
+    }
+
     private func sendUsage(
         accessToken: String,
         includingResetGrants: Bool
@@ -348,6 +380,7 @@ actor ClaudeProvider: UsageProvider {
         activeCredentialFingerprint = fingerprint
         rateLimitedUntil = nil
         rateLimitStrikes = 0
+        lastReading = nil
     }
 
     private func transportFailure(_ error: Error) -> ProviderFailure {
