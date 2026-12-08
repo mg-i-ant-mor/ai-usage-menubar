@@ -6,6 +6,43 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>AI Usage</title>
         <item>
+            <title>0.6.0.1</title>
+            <pubDate>Tue, 08 Dec 2026 18:57:59 +0000</pubDate>
+            <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
+            <sparkle:version>1007</sparkle:version>
+            <sparkle:shortVersionString>0.6.0.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.6.0.1
+
+This release brings in upstream AI Usage 0.6.0.
+
+- New **Share with other apps** in Settings. When it's on, AI Usage saves the
+  limits it shows to a file only your user can read, so shell prompts, status
+  bars, widgets and terminals can show them without touching your sign-ins.
+  The file holds no token and is removed when you turn sharing off or quit.
+  Weekly and longer limits include the fork's forecast, counting only working
+  hours when those are on. Its format is in
+  [docs/sharing.md](https://github.com/mg-i-ant-mor/ai-usage-menubar/blob/main/docs/sharing.md).
+- A mod for [Herdr](https://herdr.dev) shows your limits in its sidebar. It's in
+  [integrations/herdr](https://github.com/mg-i-ant-mor/ai-usage-menubar/tree/main/integrations/herdr).
+- Track Command Code (`cmd login` or `COMMAND_CODE_API_KEY`) and Token Harbor
+  (`tokenharbor connect`, Claude Code pointed at Token Harbor, or
+  `TOKENHARBOR_API_KEY`).
+- Claude's usage is read at most every 15 minutes, for each account, to take
+  less of the budget Anthropic shares with Claude Code. Refreshes in between
+  show the last reading; a new login is read at once.
+- Claude keeps showing its usage when Anthropic throttles only the read of its
+  banked resets.
+- Settings lists only the tools installed on this Mac and scrolls when they
+  don't fit. Numbers and Refresh share a row, and "Record usage history" now
+  sits next to "Launch at Login".
+
+This build is signed ad-hoc and not notarized. The first time you open the
+downloaded DMG, right-click the app and choose Open.
+]]></description>
+            <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.6.0.1/AI-Usage.dmg" length="5380473" type="application/octet-stream" sparkle:edSignature="55T8E3XitVVtDiMbT8MXxsxZRLxU20RMGi3QPc0Y8uewZU7eC4z7o88HYkII+YxqgtyPvJYlJ9HmqlMr1EmKAA=="/>
+        </item>
+        <item>
             <title>0.5.0.6</title>
             <pubDate>Wed, 02 Dec 2026 12:39:48 +0000</pubDate>
             <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
@@ -83,26 +120,9 @@ downloaded DMG, right-click the app and choose Open.
 ]]></description>
             <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.5.0.3/AI-Usage.dmg" length="4644867" type="application/octet-stream" sparkle:edSignature="mrcxrp6sHJFi/WvoHDGE8Qr4cSXsPqKBXfzW8zFHK/yjPnLet0FJTtRJ7Dd8Yr+nV1aD7Txeyb9GfqAohOXGDw=="/>
         </item>
-        <item>
-            <title>0.5.0.2</title>
-            <pubDate>Tue, 24 Nov 2026 11:28:30 +0100</pubDate>
-            <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
-            <sparkle:version>1002</sparkle:version>
-            <sparkle:shortVersionString>0.5.0.2</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.5.0.2
-
-- Fix every provider showing "could not be reached" when the system proxy
-  auto-config file is unreachable: requests now skip the system proxy.
-
-This build is signed ad-hoc and not notarized. The first time you open the
-downloaded DMG, right-click the app and choose Open.
-]]></description>
-            <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.5.0.2/AI-Usage.dmg" length="4613226" type="application/octet-stream" sparkle:edSignature="W1e3rFK5pEicegIoPypYxcbd4d2Hg/kw6lzze5LsjOkVCpGwcMGExiVwglIC4YbPc9VS8HmgfhjpGQOxA8CJDQ=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: r8D8e/vCh5LL2AwznG3H96q+fbBT4TYtEhUwxnTZN7Gw0NwefpmpF6fTbaDcLzlRd3ZvEu2f29l66E3SwO28Dw==
-length: 6356
+edSignature: dx4PUmMVyQ73hDzbCso3v6+6KOK2a+7eGtFarLj1Y+0dkaL8ZNW0BU25TiS61cA1k5x2sOyOllhU6P/rKACMCA==
+length: 7632
 -->
