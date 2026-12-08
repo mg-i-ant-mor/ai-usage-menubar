@@ -57,4 +57,13 @@ final class StatisticsCutTests: XCTestCase {
     func testCutBeforeAnyReadingIsEmpty() {
         XCTAssertEqual(StatisticsView.cut([sample(5, 10)], to: interval(0, 2)), [])
     }
+
+    func testStepPointsKeepChangesAndTheLastReading() {
+        let points = StatisticsView.stepPoints([
+            sample(0, 10), sample(1, 10), sample(2, 10), sample(3, 30), sample(4, 30), sample(5, 30)
+        ])
+        XCTAssertEqual(points, [sample(0, 10), sample(3, 30), sample(5, 30)])
+        XCTAssertEqual(StatisticsView.stepPoints([sample(0, 10)]), [sample(0, 10)])
+        XCTAssertEqual(StatisticsView.stepPoints([]), [])
+    }
 }
