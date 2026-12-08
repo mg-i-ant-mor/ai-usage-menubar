@@ -295,6 +295,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private let preferences: AppPreferences
     private let launchAtLogin: LaunchAtLoginController
     private let updateController: UpdateController
+    private let sharing: UsageSharingController?
     private let statusBar: NSStatusBar
     private let application: any ApplicationActivating
 
@@ -310,6 +311,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         preferences: AppPreferences,
         launchAtLogin: LaunchAtLoginController,
         updateController: UpdateController,
+        sharing: UsageSharingController? = nil,
         statusBar: NSStatusBar = .system,
         application: any ApplicationActivating = NSApplication.shared
     ) {
@@ -317,6 +319,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         self.preferences = preferences
         self.launchAtLogin = launchAtLogin
         self.updateController = updateController
+        self.sharing = sharing
         self.statusBar = statusBar
         self.application = application
         super.init()
@@ -437,6 +440,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
                     preferences: preferences,
                     launchAtLogin: launchAtLogin,
                     updateController: updateController,
+                    sharing: sharing,
                     showDashboard: { [weak self] in
                         self?.showDashboard()
                     }
@@ -597,6 +601,7 @@ private struct SettingsRootView: View {
     @Bindable var preferences: AppPreferences
     @Bindable var launchAtLogin: LaunchAtLoginController
     @Bindable var updateController: UpdateController
+    let sharing: UsageSharingController?
     let showDashboard: @MainActor () -> Void
 
     var body: some View {
@@ -605,6 +610,7 @@ private struct SettingsRootView: View {
             preferences: preferences,
             launchAtLogin: launchAtLogin,
             updateController: updateController,
+            sharing: sharing,
             showDashboard: showDashboard
         )
     }

@@ -109,6 +109,14 @@ final class AppPreferences {
         countsWorkingHoursOnly ? workSchedule : nil
     }
 
+    /// Writes the latest reading to a file other apps can read. Off until
+    /// the person turns it on: by default nothing leaves memory.
+    var isUsageSharingEnabled: Bool {
+        didSet {
+            defaults.set(isUsageSharingEnabled, forKey: Key.usageSharing)
+        }
+    }
+
     @ObservationIgnored
     private let defaults: UserDefaults
     @ObservationIgnored
@@ -150,6 +158,12 @@ final class AppPreferences {
             if defaults.object(forKey: Key.kiroProviderAdded) == nil {
                 initialTrackedProviders.insert(.kiro)
             }
+            if defaults.object(forKey: Key.commandCodeProviderAdded) == nil {
+                initialTrackedProviders.insert(.commandCode)
+            }
+            if defaults.object(forKey: Key.tokenHarborProviderAdded) == nil {
+                initialTrackedProviders.insert(.tokenHarbor)
+            }
         }
         trackedProviderIDs = initialTrackedProviders
         // Property observers do not run in an initializer.
@@ -160,6 +174,8 @@ final class AppPreferences {
         defaults.set(true, forKey: Key.seededProvidersRestored)
         defaults.set(true, forKey: Key.zaiProviderAdded)
         defaults.set(true, forKey: Key.kiroProviderAdded)
+        defaults.set(true, forKey: Key.commandCodeProviderAdded)
+        defaults.set(true, forKey: Key.tokenHarborProviderAdded)
 
         let storedVisibleProviders = Self.decode(
             [ProviderID].self,
@@ -253,6 +269,7 @@ final class AppPreferences {
             forKey: Key.workSchedule,
             in: defaults
         ) ?? .standard
+        isUsageSharingEnabled = defaults.bool(forKey: Key.usageSharing)
 
         if hasLegacyInstallation &&
             defaults.object(forKey: Key.hasCompletedInitialSetup) == nil {
@@ -304,11 +321,21 @@ final class AppPreferences {
     }
 
     /// Moves `provider` up (negative) or down (positive) by `offset` places,
-    /// stopping at either end of the list.
-    func moveProvider(_ provider: ProviderID, by offset: Int) {
-        guard let index = providerOrder.firstIndex(of: provider) else { return }
-        let destination = min(max(index + offset, 0), providerOrder.count - 1)
-        moveProvider(provider, to: providerOrder[destination])
+    /// stopping at either end of the list. When `visible` is given, steps
+    /// across only those providers in their current order so hidden entries in
+    /// between don't absorb the move.
+    func moveProvider(
+        _ provider: ProviderID,
+        by offset: Int,
+        within visible: [ProviderID]? = nil
+    ) {
+        let list = visible.map { subset in
+            let included = Set(subset)
+            return providerOrder.filter { included.contains($0) }
+        } ?? providerOrder
+        guard let index = list.firstIndex(of: provider) else { return }
+        let destination = min(max(index + offset, 0), list.count - 1)
+        moveProvider(provider, to: list[destination])
     }
 
     /// Drops duplicates, then appends providers the stored order does not
@@ -607,6 +634,8 @@ final class AppPreferences {
             "openUsageProvidersAdded.v1"
         static let zaiProviderAdded = "zaiProviderAdded.v1"
         static let kiroProviderAdded = "kiroProviderAdded.v1"
+        static let commandCodeProviderAdded = "commandCodeProviderAdded.v1"
+        static let tokenHarborProviderAdded = "tokenHarborProviderAdded.v1"
         static let seededProvidersRestored = "seededProvidersRestored.v1"
         static let menuBarSelection = "menuBarSelection"
         static let menuBarWindow = "menuBarWindow"
@@ -615,5 +644,6 @@ final class AppPreferences {
         static let countsWorkingHoursOnly = "countsWorkingHoursOnly.v1"
         static let recordsUsageHistory = "recordsUsageHistory.v1"
         static let workSchedule = "workSchedule.v1"
+        static let usageSharing = "usageSharing.v1"
     }
 }

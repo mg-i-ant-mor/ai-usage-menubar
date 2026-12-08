@@ -53,8 +53,9 @@ database, or background transcript scanning.
 ## Capabilities and Constraints
 
 - Supported providers are Claude Code, Codex, Cursor, Antigravity, GitHub
-  Copilot, Devin, Grok, Kiro, and Z.ai. A provider is added only when AI Usage
-  can reuse a sign-in or key another local tool already holds.
+  Copilot, Devin, Grok, Kiro, Z.ai, Command Code, and Token Harbor. A provider
+  is added only when AI Usage can reuse a sign-in or key another local tool
+  already holds.
 - Claude Code surfaces session, weekly, Sonnet, and Fable quota windows.
 - Codex surfaces session, weekly, Spark, and Spark Weekly quota windows.
 - Claude Code and Codex also surface banked usage-limit resets and their
@@ -107,6 +108,11 @@ database, or background transcript scanning.
 - AI Usage creates no usage cache or history of its own. Provider credential
   rotations may be written back to the existing local credential store when
   required to keep the user's CLI session valid.
+- One opt-in exception: with Share with other apps on, the latest reading is
+  written to `~/Library/Application Support/AI Usage/Shared/usage.json`
+  (`0600`, no secrets) for other apps on the Mac, and removed when sharing is
+  turned off or the app quits. Its format is a public contract, documented in
+  `docs/sharing.md`.
 - macOS 26 or newer is required. The app is implemented natively with SwiftUI
   and AppKit and distributed as a universal `arm64`/`x86_64` application.
 - Low idle CPU use, small memory footprint, fast startup, stability, and a

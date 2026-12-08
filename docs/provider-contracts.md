@@ -37,11 +37,19 @@ Usage request:
 - `anthropic-beta: oauth-2025-04-20`
 - `User-Agent: claude-cli/2.1.318 (external, cli)`
 
+Claude is read at most every 15 minutes. Anthropic budgets this endpoint per
+account, shared with Claude Code and any other app reading it, and answers
+frequent reads with `429`s for up to an hour. Refreshes in between, Refresh
+included, show the last reading with the time it was read; a new login is read
+at once.
+
 At most once an hour, the same read adds `?cedar_ember=1`, which also returns
 Claude Code's banked usage-limit reset grants in `cedar_ember`. Anthropic
-throttles this variant when it is polled, so it replaces the plain read instead
-of adding a request, and a `429` on it postpones the next grants read by an
-hour. Anthropic shows grants only to a recent Claude Code on its CLI surface;
+throttles this variant on its own when it is polled, so it replaces the plain
+read instead of adding a request. A `429` on it postpones only the grants by an
+hour: the usage is read again without them in the same refresh, and the card
+keeps the last grants it had. Claude's cooldown starts only when that plain
+read is limited too. Anthropic shows grants only to a recent Claude Code on its CLI surface;
 `ineligible_reason` `surface` or `cli_version` is treated as unknown, while
 `no_grant` is a known zero.
 
@@ -173,6 +181,8 @@ causes at most one refresh and one retry.
 | Grok | `~/.grok/auth.json` | Grok CLI billing and settings APIs | Weekly |
 | Kiro | `~/.aws/sso/cache/kiro-auth-token.json` (or `-cli.json`), then `KIRO_API_KEY` | `q.<region>.amazonaws.com/getUsageLimits` | Credits, Free Trial |
 | Z.ai | `ZAI_API_KEY`, Claude Code `settings.json` pointed at Z.ai, then OpenCode `auth.json` | `GET /api/monitor/usage/quota/limit` on `api.z.ai` or `open.bigmodel.cn` | Session, Weekly, Web Searches |
+| Command Code | `COMMAND_CODE_API_KEY`, then `~/.commandcode/auth.json` | `api.commandcode.ai` `/alpha/whoami` and `/alpha/billing/credits`, the CLI's `/usage` endpoints | Session (five-hour), Weekly |
+| Token Harbor | `TOKENHARBOR_API_KEY`, `~/.tokenharbor/config.json`, then Claude Code `settings.json` pointed at Token Harbor | `GET https://tokenharbor.ai/api/cli/free-tier` (documented) | Weekly |
 
 Cursor, Antigravity, and Grok refresh expiring access tokens using the refresh
 credential already stored by the corresponding tool. Kiro does the same, but
@@ -310,6 +320,30 @@ week Daily, and shorter than four weeks Weekly. `percentage` is the used share
 and `nextResetTime` is epoch milliseconds. `TIME_LIMIT` is Web Searches,
 `currentValue` of `usage`. `data.level` is the plan.
 
+### Command Code
+
+The Command Code CLI saves a long-lived API key as `apiKey` in
+`~/.commandcode/auth.json` after `cmd login`; `COMMAND_CODE_API_KEY` overrides
+it, as it does for the CLI. Usage follows the CLI's `/usage`:
+`GET https://api.commandcode.ai/alpha/whoami?limits=1` names the organization,
+then `GET https://api.commandcode.ai/alpha/billing/credits` (with `orgId` for an
+organization) returns `windowLimits.fiveHour` and `windowLimits.weekly`, each
+`used` of `cap` resetting at `resetAt`. They become Session and Weekly; a plan
+without caps shows no windows. `credits.planId` is the plan. A `401` or `403`
+asks for `cmd login` again.
+
+### Token Harbor
+
+Token Harbor has no app to detect: it counts as installed while a key exists.
+AI Usage reuses `TOKENHARBOR_API_KEY`, the `key` that `tokenharbor connect`
+saved in `~/.tokenharbor/config.json`, or the `ANTHROPIC_AUTH_TOKEN` of a Claude
+Code `settings.json` whose `ANTHROPIC_BASE_URL` points at `tokenharbor.ai`. The
+key is sent only to the documented allowance endpoint
+`GET https://tokenharbor.ai/api/cli/free-tier`. On a Pass the Weekly window is
+`plan_used_pct`, otherwise the free models' `used_pct`, from
+`period_started_at` to `reset_at`. A `403` with `email_verification_required`
+asks to verify the account's email.
+
 OpenCode is intentionally not included: its current limits require scanning
 local usage databases and are machine-local estimates, which conflicts with
 AI Usage's no-background-log-scanning design. OpenRouter is also excluded
@@ -330,3 +364,7 @@ Temporary network failures, `429`, server errors, denied Antigravity quota, and
 invalid response shapes preserve the last-good in-memory snapshot and mark it
 stale. Authentication and storage failures clear that provider's snapshot.
 Every `Retry-After` is honored for at most an hour.
+
+Snapshots live in memory. Only with Share with other apps on is the latest
+reading also written to a file, without credentials; see
+[sharing.md](sharing.md).
