@@ -5,6 +5,9 @@ import SwiftUI
 @Observable
 final class StatisticsModel {
     private(set) var samples: [UsageSample] = []
+    /// Every plan with history, in provider order, the default login first.
+    /// Kept here so a redraw does not rescan every sample.
+    private(set) var accounts: [UsageAccount] = []
     private(set) var hasLoaded = false
     @ObservationIgnored private let history: UsageHistory
 
@@ -16,7 +19,14 @@ final class StatisticsModel {
         samples = await history.samples(
             in: DateInterval(start: now.addingTimeInterval(-UsageHistory.retention), end: now)
         )
+        accounts = Set(samples.map(\.series.usageAccount)).sorted { Self.sortKey($0) < Self.sortKey($1) }
         hasLoaded = true
+    }
+
+    static func sortKey(_ account: UsageAccount) -> String {
+        let provider = ProviderID.allCases.firstIndex(of: account.provider) ?? 0
+        let isOther = account.account == account.provider.rawValue ? 0 : 1
+        return "\(provider)|\(isOther)|\(account.account)"
     }
 }
 
@@ -92,16 +102,7 @@ struct StatisticsView: View {
 
     // MARK: - Data
 
-    /// Every plan with history, in provider order, the default login first.
-    private var accounts: [UsageAccount] {
-        Set(model.samples.map(\.series.usageAccount)).sorted { Self.sortKey($0) < Self.sortKey($1) }
-    }
-
-    private static func sortKey(_ account: UsageAccount) -> String {
-        let provider = ProviderID.allCases.firstIndex(of: account.provider) ?? 0
-        let isOther = account.account == account.provider.rawValue ? 0 : 1
-        return "\(provider)|\(isOther)|\(account.account)"
-    }
+    private var accounts: [UsageAccount] { model.accounts }
 
     private var selectedAccounts: [UsageAccount] {
         accounts.filter { !hiddenAccounts.contains($0) }
@@ -144,6 +145,16 @@ struct StatisticsView: View {
             )
         }
         return result
+    }
+
+    /// The samples a step line needs: each change and the last reading.
+    /// Repeated readings in between draw nothing new.
+    nonisolated static func stepPoints(_ samples: [UsageSample]) -> [UsageSample] {
+        samples.indices.filter { index in
+            index == 0 || index == samples.count - 1
+                || samples[index].usedPercent != samples[index - 1].usedPercent
+        }
+        .map { samples[$0] }
     }
 
     private static func sortedKinds(_ kinds: Set<QuotaKind>) -> [QuotaKind] {
@@ -279,20 +290,24 @@ struct StatisticsView: View {
         series: [UsageSeries: [UsageSample]],
         interval: DateInterval
     ) -> some View {
-        let plans = series.keys.map(\.usageAccount).sorted { Self.sortKey($0) < Self.sortKey($1) }
+        let plans = series.keys.map(\.usageAccount).sorted {
+            StatisticsModel.sortKey($0) < StatisticsModel.sortKey($1)
+        }
 
         return section(kind.title) {
             Chart {
                 ForEach(plans, id: \.self) { account in
                     let samples = series[UsageSeries(provider: account.provider, account: account.account, kind: kind)] ?? []
-                    ForEach(samples, id: \.time) { sample in
+                    let title = title(for: account)
+                    let color = color(for: account)
+                    ForEach(Self.stepPoints(samples), id: \.time) { sample in
                         LineMark(
                             x: .value("Time", sample.time),
                             y: .value("Used", sample.usedPercent),
-                            series: .value("Plan", title(for: account))
+                            series: .value("Plan", title)
                         )
                         .interpolationMethod(.stepEnd)
-                        .foregroundStyle(color(for: account))
+                        .foregroundStyle(color)
                     }
                 }
             }
