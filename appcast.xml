@@ -6,6 +6,32 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>AI Usage</title>
         <item>
+            <title>0.6.1.1</title>
+            <pubDate>Wed, 16 Dec 2026 17:19:02 +0000</pubDate>
+            <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
+            <sparkle:version>1009</sparkle:version>
+            <sparkle:shortVersionString>0.6.1.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.6.1.1
+
+Built on upstream AI Usage 0.6.1.
+
+- AI Usage no longer logs Claude Code out. It only reads Claude's login and
+  leaves renewing it to Claude Code. When the login expires while Claude Code
+  isn't running, the Claude card keeps its last reading and says it's waiting
+  for Claude Code to renew it. A login that Anthropic turns down is sent again
+  only after 15 minutes, not on every refresh. Multiple Claude accounts keep
+  working as before.
+- The panel grows with the tools you track and scrolls only when it would run
+  past the bottom of the screen.
+- The plan badge stays readable with Reduce Transparency on.
+
+This build is signed ad-hoc and not notarized. The first time you open the
+downloaded DMG, right-click the app and choose Open.
+]]></description>
+            <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.6.1.1/AI-Usage.dmg" length="5377372" type="application/octet-stream" sparkle:edSignature="Q8ixFZK+SP4W2/1XJ6HGUrJIG8IRKEBPyz6OS9vfEEODy4/e+LQixEAWyqBsYGMfjfsePzwdK+u4PeoDwNjFAA=="/>
+        </item>
+        <item>
             <title>0.6.0.2</title>
             <pubDate>Tue, 08 Dec 2026 19:15:05 +0000</pubDate>
             <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
@@ -99,26 +125,9 @@ downloaded DMG, right-click the app and choose Open.
 ]]></description>
             <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.5.0.5/AI-Usage.dmg" length="4636465" type="application/octet-stream" sparkle:edSignature="vtAcFVSKTx8WywKoDCqtxF0CNViVULCLrqe2sTgBpO2t/H0xnYJAH1epjF19BeHcUHjo4850cmiPkkixXt60Aw=="/>
         </item>
-        <item>
-            <title>0.5.0.4</title>
-            <pubDate>Fri, 27 Nov 2026 15:51:12 +0100</pubDate>
-            <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
-            <sparkle:version>1004</sparkle:version>
-            <sparkle:shortVersionString>0.5.0.4</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.5.0.4
-
-- The bar's on-pace tick is drawn in the bar's color again. The panel hourglass
-  keeps the pace zone's color.
-
-This build is signed ad-hoc and not notarized. The first time you open the
-downloaded DMG, right-click the app and choose Open.
-]]></description>
-            <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.5.0.4/AI-Usage.dmg" length="4653488" type="application/octet-stream" sparkle:edSignature="VYxXJ+DwzrU/06LMyAMkXVbMG3jGwsdBEuRakgtJaFsEQ6/FFKPywkPNjRtIT7MN98hQkn5usJlevBXJe50ECw=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: R/Fb8o2OzckXTMAIBUYfOfmes/qMiJA2+z7DSF4PlvsdZCy8VrWuOEQp0Y5CaSmf1lZ+o7YHU9O0BV17OVQxDw==
-length: 7358
+edSignature: DrWfqvyzj9kDL2wlNaWL3frWibx+F/qu507ThzTbMPetxlRvvEqwRj4snGNwEwAOO+PgnPM18DScrTw7/2DkAA==
+length: 7863
 -->
