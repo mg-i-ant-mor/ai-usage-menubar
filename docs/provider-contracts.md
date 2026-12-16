@@ -79,24 +79,23 @@ never expires, and expired grants are not counted. `extra_usage` reports
 `used_credits` and `monthly_limit` in minor units of `currency` with
 `decimal_places` digits, defaulting to US cents.
 
-Refresh request:
-
-- `POST https://platform.claude.com/v1/oauth/token`
-- JSON body with `grant_type`, `refresh_token`, `client_id`, and `scope`
-- client ID `9d1c250a-e61b-44d9-88ed-5944d1962f5e`
-- scope string:
-  `user:profile user:inference user:sessions:claude_code user:mcp_servers user:file_upload`
-
-The access token is refreshed within five minutes of `expiresAt` (epoch
-milliseconds). A usage `401` or `403` causes at most one refresh and one retry.
-The exception is a `403` whose `error.details.error_code` is
-`oauth_not_allowed_for_organization`: the organization doesn't allow OAuth
-sign-ins, so the token is not refreshed and the card says why.
-`invalid_grant` means the session expired. A `429` honors `Retry-After`
-(seconds or HTTP date) up to an hour, and always waits at least the backoff:
-five minutes, doubling with each consecutive `429` up to an hour. The cooldown
-applies to manual refreshes too, because Anthropic budgets this endpoint per
-account and keeps its own penalty.
+AI Usage never renews Claude's login. Renewing rotates the refresh token, which
+retires the one Claude Code holds and logs Claude Code out, so the login is
+left to Claude Code. Past `expiresAt` (epoch milliseconds) the token is not
+sent, and a usage `401` or `403` turns the login down: the card keeps its last
+reading and says it is waiting for Claude Code to renew the login. A login
+that was turned down is sent again only after the same 15 minutes, and a new
+login in the Keychain or the credentials file is read at once. A login without
+a refresh token can't be renewed, so once it expires the card asks you to log
+in again. The last reading and the `429` backoff belong to the login in use:
+an expired or turned-down copy in another source doesn't restart them, and
+when no login can be read, the first source's reason is shown. The exception is a
+`403` whose `error.details.error_code` is `oauth_not_allowed_for_organization`:
+the organization doesn't allow OAuth sign-ins, and the card says why. A `429`
+honors `Retry-After` (seconds or HTTP date) up to an hour, and always waits at
+least the backoff: five minutes, doubling with each consecutive `429` up to an
+hour. The cooldown applies to manual refreshes too, because Anthropic budgets
+this endpoint per account and keeps its own penalty.
 
 The display plan follows Anthropic's names: `max` with a `20x` or `ultra`
 `rateLimitTier` is **Ultra**, other `max` plans are **Max**, and other plans
@@ -353,16 +352,13 @@ login.
 ## Persistence and failure policy
 
 Rotated credentials are persisted only to the source from which they were
-loaded. Claude compares the complete ordered credential generation before
-writing and again before publishing usage. When the generation changed, the
-credentials are reloaded once; a second change ends that refresh as a
-temporary failure without probing the logins loaded before it. Codex compares
+loaded. Claude's login is never written: AI Usage only reads it. Codex compares
 the exact source before writing. This prevents an in-flight refresh from
 overwriting a new CLI login.
 
-Temporary network failures, `429`, server errors, denied Antigravity quota, and
-invalid response shapes preserve the last-good in-memory snapshot and mark it
-stale. Authentication and storage failures clear that provider's snapshot.
+Temporary network failures, `429`, server errors, denied Antigravity quota, a
+Claude login waiting for Claude Code to renew it, and invalid response shapes
+preserve the last-good in-memory snapshot and mark it stale. Authentication and storage failures clear that provider's snapshot.
 Every `Retry-After` is honored for at most an hour.
 
 Snapshots live in memory. Only with Share with other apps on is the latest
