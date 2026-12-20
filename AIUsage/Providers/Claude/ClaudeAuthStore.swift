@@ -186,7 +186,7 @@ struct ClaudeAuthStore: Sendable {
         "\(configurationDirectoryOverride() ?? "~/.claude")/.credentials.json"
     }
 
-    private func configurationDirectoryOverride() -> String? {
+    func configurationDirectoryOverride() -> String? {
         if let configDirectory { return configDirectory }
         guard let value = environment.value(for: "CLAUDE_CONFIG_DIR")?
             .trimmingCharacters(in: .whitespacesAndNewlines),

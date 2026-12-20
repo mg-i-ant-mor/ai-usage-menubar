@@ -97,6 +97,24 @@ least the backoff: five minutes, doubling with each consecutive `429` up to an
 hour. The cooldown applies to manual refreshes too, because Anthropic budgets
 this endpoint per account and keeps its own penalty.
 
+When an expired login with a refresh token leaves no source to read, AI Usage
+runs Claude Code in the background:
+
+```
+claude -p "/usage" --no-session-persistence --safe-mode --tools "" --model haiku
+```
+
+`/usage` renews the login without calling the model, so it uses no quota, and
+Claude Code writes the new token itself; the next refresh reads it. A current
+token turned down with `401` or `403` launches nothing. A second login gets its
+own `CLAUDE_CONFIG_DIR`, also while the default login is failing.
+`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN` are
+removed from its environment, `PATH` is the login shell's, and it starts in the
+temporary directory. It has 60 seconds, one launch at a time per login; while
+the same login stays expired, the next launch waits 5, 10, 20, 40 minutes, then
+an hour. Success is read from the stored login, not from the exit status, so a
+missing CLI or a failed renewal leaves the waiting message.
+
 The display plan follows Anthropic's names: `max` with a `20x` or `ultra`
 `rateLimitTier` is **Ultra**, other `max` plans are **Max**, and other plans
 are title-cased `subscriptionType` plus an `Nx` fragment from `rateLimitTier`.

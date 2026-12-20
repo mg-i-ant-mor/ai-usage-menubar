@@ -167,6 +167,8 @@ The file and its format are documented in [docs/sharing.md](docs/sharing.md).
 - Requests go only to each provider's own usage endpoint. There is no AI Usage
   server, analytics, or telemetry.
 - Tokens are never printed, logged, or sent anywhere else.
+- AI Usage never renews your Claude login itself. When it expires, it runs
+  `claude -p "/usage"` so Claude Code renews it, without using any quota.
 - It's read-only. Resets are shown but never redeemed, and nothing in your
   accounts changes.
 - Usage lives in memory and isn't kept across launches. When a refresh fails,

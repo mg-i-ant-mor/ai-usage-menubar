@@ -97,7 +97,7 @@ final class UsageStore {
 
     init(
         providers: [any UsageProvider] = [
-            ClaudeProvider(accountDirectories: {
+            ClaudeProvider(renewer: ClaudeLoginRenewer(), accountDirectories: {
                 ClaudeAuthStore.additionalConfigDirectories()
             }),
             CodexProvider(),

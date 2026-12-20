@@ -7,6 +7,10 @@ actor ClaudeProvider: UsageProvider {
     nonisolated let authStore: ClaudeAuthStore
     private let client: ClaudeUsageClient
     private let dateProvider: DateProviding
+    /// Nil never renews, so only the app itself launches the CLI.
+    private let renewer: ClaudeLoginRenewer?
+    private(set) var renewalTask: Task<Void, Never>?
+    private var renewal: (fingerprint: Data, at: Date, strikes: Int)?
     private var activeCredentialFingerprint: Data?
     private var rateLimitedUntil: Date?
     private var rateLimitStrikes = 0
@@ -27,7 +31,8 @@ actor ClaudeProvider: UsageProvider {
 
     /// Claude Code owns its login and renews it. Renewing it here would retire
     /// the refresh token Claude Code holds and log it out, so an expired login
-    /// waits for Claude Code; the card keeps its last reading meanwhile.
+    /// waits for Claude Code, which is asked to renew it; the card keeps its
+    /// last reading meanwhile.
     static let waitingForRenewal = ProviderFailure(
         .transient,
         "Waiting for Claude Code to renew its login. Run `claude` if this lasts."
@@ -52,22 +57,30 @@ actor ClaudeProvider: UsageProvider {
         authStore: ClaudeAuthStore = ClaudeAuthStore(),
         client: ClaudeUsageClient = ClaudeUsageClient(),
         dateProvider: DateProviding = SystemDateProvider(),
+        renewer: ClaudeLoginRenewer? = nil,
         accountDirectories: @escaping @Sendable () -> [String] = { [] },
         makeAccountProvider: (@Sendable (String) -> ClaudeProvider)? = nil
     ) {
         self.authStore = authStore
         self.client = client
         self.dateProvider = dateProvider
+        self.renewer = renewer
         self.accountDirectories = accountDirectories
         self.makeAccountProvider = makeAccountProvider ?? {
-            ClaudeProvider(authStore: ClaudeAuthStore(configDirectory: $0))
+            ClaudeProvider(authStore: ClaudeAuthStore(configDirectory: $0), renewer: renewer)
         }
     }
 
     // ponytail: the default login's failure hides the other accounts too;
     // give each account its own state if that becomes a real case.
     func fetch() async throws -> ProviderSnapshot {
-        var snapshot = try await fetchPrimary()
+        var snapshot: ProviderSnapshot
+        do {
+            snapshot = try await fetchPrimary()
+        } catch {
+            await renewOtherAccounts()
+            throw error
+        }
         let primary = authStore.account()
         var seen: Set<String> = Set([primary?.key].compactMap { $0 })
         var others: [ProviderAccount] = []
@@ -106,6 +119,21 @@ actor ClaudeProvider: UsageProvider {
         return snapshot
     }
 
+    /// The card can't show the other accounts without the default one, but
+    /// their expired logins still renew.
+    private func renewOtherAccounts() async {
+        guard renewer != nil else { return }
+        var seen = Set([authStore.account()?.key].compactMap { $0 })
+        for directory in accountDirectories() {
+            let provider = accountProviders[directory] ?? makeAccountProvider(directory)
+            accountProviders[directory] = provider
+            if let key = provider.authStore.account()?.key, !seen.insert(key).inserted {
+                continue
+            }
+            _ = try? await provider.fetch()
+        }
+    }
+
     private func fetchPrimary() async throws -> ProviderSnapshot {
         let candidates = authStore.loadCandidates().filter(\.hasUsableAccessToken)
         guard !candidates.isEmpty else {
@@ -131,10 +159,41 @@ actor ClaudeProvider: UsageProvider {
             }
         }
 
+        // Every source failed; the first one is the login in use.
+        if firstFailure == Self.waitingForRenewal, let login = candidates.first {
+            renewIfDue(login.oauth)
+        }
+
         throw firstFailure ?? ProviderFailure(
             .authentication,
             "Not logged in. Run `claude` to authenticate."
         )
+    }
+
+    /// Asks Claude Code to renew an expired login; a `401` on a current one is
+    /// not something it would renew. The CLI runs in the background, because
+    /// the store shows no card until every provider answers. A login that stays
+    /// expired backs off like a `429`, and another login starts over.
+    private func renewIfDue(_ oauth: ClaudeOAuth) {
+        guard let renewer, renewalTask == nil, authStore.hasExpired(oauth) else { return }
+        let fingerprint = Self.fingerprint(oauth)
+        let now = dateProvider.now()
+        var strikes = 0
+        if let renewal, renewal.fingerprint == fingerprint {
+            let age = now.timeIntervalSince(renewal.at)
+            if age >= 0, age < Self.backoff(strikes: renewal.strikes) { return }
+            strikes = renewal.strikes
+        }
+        renewal = (fingerprint, now, strikes + 1)
+        let directory = authStore.configurationDirectoryOverride()
+        renewalTask = Task.detached { [weak self] in
+            renewer.renew(configDirectory: directory)
+            await self?.renewalFinished()
+        }
+    }
+
+    private func renewalFinished() {
+        renewalTask = nil
     }
 
     private func probe(_ state: ClaudeCredentialState) async throws -> ProviderSnapshot {
