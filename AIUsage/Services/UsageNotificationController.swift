@@ -126,7 +126,8 @@ struct UsageNotificationEvaluator {
     }
 
     private struct WindowKey: Hashable {
-        let provider: ProviderID
+        /// The account id: the provider's raw value for the default login.
+        let account: String
         let kind: QuotaKind
     }
 
@@ -158,19 +159,31 @@ struct UsageNotificationEvaluator {
     ) -> [UsageNotification] {
         var notifications: [UsageNotification] = []
         pruneExpiredRecords(at: now)
-        let activeProviders = Set(providers.map(\.provider))
-        previousWindows = previousWindows.filter { activeProviders.contains($0.key.provider) }
+        // Every Claude login is watched, keyed by its account id.
+        let accounts = providers.flatMap { provider in
+            let accounts = provider.accounts
+            return accounts.map { account in
+                (account, accounts.count > 1 ? account.name.map {
+                    "\(provider.provider.displayName) · \($0)"
+                } : nil)
+            }
+        }
+        let activeAccounts = Set(accounts.map(\.0.id))
+        previousWindows = previousWindows.filter { activeAccounts.contains($0.key.account) }
 
-        for state in providers {
+        for (account, accountTitle) in accounts {
+            let state = account.state
+            let title = accountTitle ?? state.provider.displayName
             if state.snapshot == nil, state.failure?.kind == .authentication {
-                clearBaseline(for: state.provider)
+                clearBaseline(for: account.id)
                 continue
             }
             guard let snapshot = state.snapshot else { continue }
 
             if configuration.isExpiringResetEnabled,
                let resetAlert = expiringResetNotification(
-                for: state.provider,
+                for: account.id,
+                title: title,
                 resets: snapshot.resets,
                 leadTime: configuration.resetWarningLeadTime,
                 now: now
@@ -183,13 +196,14 @@ struct UsageNotificationEvaluator {
             guard !state.isStale else { continue }
 
             for window in snapshot.windows {
-                let key = WindowKey(provider: state.provider, kind: window.kind)
+                let key = WindowKey(account: account.id, kind: window.kind)
                 if let previous = previousWindows[key],
                    Self.didRenew(from: previous, to: window, now: now),
                    let category = window.kind.renewalCategory,
                    Self.isRenewalEnabled(for: category, configuration: configuration) {
                     notifications.append(Self.renewalNotification(
-                        provider: state.provider,
+                        account: account.id,
+                        title: title,
                         window: window,
                         displayMode: configuration.displayMode,
                         now: now
@@ -203,7 +217,8 @@ struct UsageNotificationEvaluator {
     }
 
     private mutating func expiringResetNotification(
-        for provider: ProviderID,
+        for account: String,
+        title accountTitle: String,
         resets: UsageResets?,
         leadTime: ResetWarningLeadTime,
         now: Date
@@ -221,7 +236,7 @@ struct UsageNotificationEvaluator {
         }
 
         let expirationMinute = Int(next.timeIntervalSince1970 / 60)
-        let dedupeKey = "\(provider.rawValue):\(expirationMinute):\(leadTime.rawValue)"
+        let dedupeKey = "\(account):\(expirationMinute):\(leadTime.rawValue)"
         guard notifiedExpirations[dedupeKey] == nil else {
             return nil
         }
@@ -234,8 +249,8 @@ struct UsageNotificationEvaluator {
         }.count
         let countdown = CompactCountdown.text(until: next, from: now) ?? "soon"
         let title = expiringAtNext > 1
-            ? "\(provider.displayName) resets expire soon"
-            : "\(provider.displayName) reset expires soon"
+            ? "\(accountTitle) resets expire soon"
+            : "\(accountTitle) reset expires soon"
         let body: String
         if active.availableCount == 1 {
             body = "1 reset available — expires in \(countdown)."
@@ -252,8 +267,8 @@ struct UsageNotificationEvaluator {
         )
     }
 
-    private mutating func clearBaseline(for provider: ProviderID) {
-        previousWindows = previousWindows.filter { $0.key.provider != provider }
+    private mutating func clearBaseline(for account: String) {
+        previousWindows = previousWindows.filter { $0.key.account != account }
     }
 
     private mutating func pruneExpiredRecords(at now: Date) {
@@ -307,12 +322,13 @@ struct UsageNotificationEvaluator {
     }
 
     private static func renewalNotification(
-        provider: ProviderID,
+        account: String,
+        title accountTitle: String,
         window: QuotaWindow,
         displayMode: UsageDisplayMode,
         now: Date
     ) -> UsageNotification {
-        let title = "\(provider.displayName) \(window.kind.title) quota renewed"
+        let title = "\(accountTitle) \(window.kind.title) quota renewed"
         let body: String
         if window.usedPercent <= 0 {
             switch displayMode {
@@ -327,7 +343,7 @@ struct UsageNotificationEvaluator {
         }
 
         return UsageNotification(
-            identifier: "aiusage.quota.renewed.\(provider.rawValue).\(window.kind.rawValue).\(Int(now.timeIntervalSince1970))",
+            identifier: "aiusage.quota.renewed.\(account).\(window.kind.rawValue).\(Int(now.timeIntervalSince1970))",
             title: title,
             body: body
         )

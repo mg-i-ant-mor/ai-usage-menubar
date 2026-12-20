@@ -223,6 +223,8 @@ final class UsageNotificationTests: XCTestCase {
         XCTAssertEqual(alerts.count, 1)
         XCTAssertEqual(alerts[0].title, "Claude Code Weekly quota renewed")
         XCTAssertEqual(alerts[0].body, "Weekly limit reset and is back to 100% left.")
+        // A single account keeps the per-provider identifier.
+        XCTAssertTrue(alerts[0].identifier.hasPrefix("aiusage.quota.renewed.claude.weekly."))
 
         // Now turn Session notifications ON and verify a session renewal notifies.
         let sessionReset = afterReset.addingTimeInterval(5 * 3_600)
@@ -272,6 +274,91 @@ final class UsageNotificationTests: XCTestCase {
         XCTAssertEqual(sessionAlerts.count, 1)
         XCTAssertEqual(sessionAlerts[0].title, "Claude Code Session quota renewed")
         XCTAssertEqual(sessionAlerts[0].body, "Session limit reset and is back to 0% used.")
+    }
+
+    func testEachClaudeAccountRenewsAndWarnsOnItsOwn() {
+        var evaluator = UsageNotificationEvaluator()
+        let resetAt = now.addingTimeInterval(3_600)
+        let config = UsageNotificationEvaluator.Configuration(
+            isExpiringResetEnabled: true,
+            resetWarningLeadTime: .oneDay,
+            isWeeklyRenewalEnabled: true,
+            isSessionRenewalEnabled: false,
+            displayMode: .used
+        )
+        func claude(
+            primary: Double,
+            other: Double,
+            resetsAt: Date,
+            at time: Date,
+            resets: UsageResets? = nil
+        ) -> ProviderState {
+            func snapshot(_ used: Double, name: String) -> ProviderSnapshot {
+                var snapshot = ProviderSnapshot(
+                    provider: .claude,
+                    planName: "Max",
+                    windows: [QuotaWindow(kind: .weekly, usedPercent: used, resetsAt: resetsAt)],
+                    resets: resets,
+                    fetchedAt: time
+                )
+                snapshot.accountName = name
+                return snapshot
+            }
+            var primarySnapshot = snapshot(primary, name: "Work")
+            primarySnapshot.otherAccounts = [
+                ProviderAccount(
+                    id: "/Users/me/.claude-personal",
+                    name: "Personal",
+                    snapshot: snapshot(other, name: "Personal")
+                )
+            ]
+            return ProviderState(provider: .claude, snapshot: primarySnapshot)
+        }
+
+        XCTAssertTrue(evaluator.evaluate(
+            providers: [claude(primary: 60, other: 40, resetsAt: resetAt, at: now)],
+            configuration: config,
+            now: now
+        ).isEmpty)
+
+        let afterReset = resetAt.addingTimeInterval(120)
+        let alerts = evaluator.evaluate(
+            providers: [claude(
+                primary: 0,
+                other: 0,
+                resetsAt: afterReset.addingTimeInterval(7 * 86_400),
+                at: afterReset
+            )],
+            configuration: config,
+            now: afterReset
+        )
+        XCTAssertEqual(alerts.map(\.title), [
+            "Claude Code · Work Weekly quota renewed",
+            "Claude Code · Personal Weekly quota renewed"
+        ])
+        XCTAssertEqual(Set(alerts.map(\.identifier)).count, 2)
+        XCTAssertTrue(alerts[0].identifier.hasPrefix("aiusage.quota.renewed.claude.weekly."))
+        XCTAssertTrue(alerts[1].identifier.contains(".claude-personal."))
+
+        // Banked resets expiring on both accounts warn once per account.
+        let expiringAt = afterReset.addingTimeInterval(3_600)
+        let withResets = claude(
+            primary: 0,
+            other: 0,
+            resetsAt: afterReset.addingTimeInterval(7 * 86_400),
+            at: afterReset,
+            resets: UsageResets(availableCount: 1, expirations: [expiringAt])
+        )
+        let resetAlerts = evaluator.evaluate(
+            providers: [withResets],
+            configuration: config,
+            now: afterReset
+        )
+        XCTAssertEqual(resetAlerts.map(\.title), [
+            "Claude Code · Work reset expires soon",
+            "Claude Code · Personal reset expires soon"
+        ])
+        XCTAssertEqual(Set(resetAlerts.map(\.identifier)).count, 2)
     }
 
     func testUnusedOrJitteredOrMidWindowDropsDoNotFireFalseRenewals() {
