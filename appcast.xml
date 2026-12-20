@@ -6,6 +6,38 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>AI Usage</title>
         <item>
+            <title>0.7.0.1</title>
+            <pubDate>Mon, 21 Dec 2026 00:05:58 +0100</pubDate>
+            <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
+            <sparkle:version>1010</sparkle:version>
+            <sparkle:shortVersionString>0.7.0.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.7.0.1
+
+Built on upstream AI Usage 0.7.0, which brings 0.6.2 and 0.7.0.
+
+- Antigravity limits are read from a signed-in `agy` CLI (`agy usage --json`,
+  1.5.22 or later) when Cloud Code and loopback aren't available. Settings also
+  detects `~/.local/bin/agy`.
+- The expired Claude login note says that the Claude desktop app doesn't renew
+  the CLI login, and points to running `claude` in Terminal. The card keeps its
+  last reading meanwhile.
+- A provider's Resets row turns red when its next banked reset is about to
+  expire, within the lead time chosen in Settings (1 to 7 days, 1 day at
+  first).
+- macOS notifications, set in the new Notifications section of Settings:
+  before a banked reset expires, when the weekly quota renews (on at first),
+  and when the session quota renews (off at first).
+- With more than one Claude account, each account gets its own reset and
+  renewal notifications, titled `Claude Code · <account>`. A single account
+  keeps the upstream titles.
+
+This build is signed ad-hoc and not notarized. The first time you open the
+downloaded DMG, right-click the app and choose Open.
+]]></description>
+            <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.7.0.1/AI-Usage.dmg" length="5628252" type="application/octet-stream" sparkle:edSignature="P5xPSzR8iodjX5wRJyr0nmj0DHTUFiyFt9mzNHk0xTlQ613vZGuYkhmQ8PA4xNhXH2iuR8e7ngBlAYLbIwhyBQ=="/>
+        </item>
+        <item>
             <title>0.6.1.1</title>
             <pubDate>Wed, 16 Dec 2026 17:19:02 +0000</pubDate>
             <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
@@ -109,25 +141,9 @@ downloaded DMG, right-click the app and choose Open.
 ]]></description>
             <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.5.0.6/AI-Usage.dmg" length="5138887" type="application/octet-stream" sparkle:edSignature="xJzhwEJ1Q2TbQ1DVroo8t4EbsBkUfPoE2TMYMnaisvSzdHRhpElPAcJg35CWO69khhXE0hg2/W1g314LgqKZCw=="/>
         </item>
-        <item>
-            <title>0.5.0.5</title>
-            <pubDate>Fri, 27 Nov 2026 15:30:01 +0000</pubDate>
-            <link>https://github.com/mg-i-ant-mor/ai-usage-menubar</link>
-            <sparkle:version>1005</sparkle:version>
-            <sparkle:shortVersionString>0.5.0.5</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# AI Usage 0.5.0.5
-
-- No changes to the app: this build only exercises the new CI release workflow.
-
-This build is signed ad-hoc and not notarized. The first time you open the
-downloaded DMG, right-click the app and choose Open.
-]]></description>
-            <enclosure url="https://github.com/mg-i-ant-mor/ai-usage-menubar/releases/download/v0.5.0.5/AI-Usage.dmg" length="4636465" type="application/octet-stream" sparkle:edSignature="vtAcFVSKTx8WywKoDCqtxF0CNViVULCLrqe2sTgBpO2t/H0xnYJAH1epjF19BeHcUHjo4850cmiPkkixXt60Aw=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: DrWfqvyzj9kDL2wlNaWL3frWibx+F/qu507ThzTbMPetxlRvvEqwRj4snGNwEwAOO+PgnPM18DScrTw7/2DkAA==
-length: 7863
+edSignature: XYgyTEPiyz+WByBNHUo60wb+YOQTTzhjnFCj0eSIOl5r3VHyJQQv658IyDRsXL8tZoBYvp2fccAMJUOVM5MfBg==
+length: 8760
 -->
