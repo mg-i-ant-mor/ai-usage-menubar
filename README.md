@@ -57,6 +57,7 @@ features below and ships its own releases and update feed.
   they reset, as in `6.1%/day · Reset 1d 23h`.
 - **More than one Claude account.** Each account is identified by its keychain
   login and gets its own card. In Settings, tick which ones the menu bar shows.
+  Reset and renewal notifications come for each account, named in the title.
 - **Detailed tooltip.** Hover the menu bar item for every limit, with limit
   icons colored by how much is used.
 - **Works behind a broken proxy.** Provider requests skip the system proxy, so
