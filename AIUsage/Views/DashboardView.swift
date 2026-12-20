@@ -13,6 +13,7 @@ struct DashboardView: View {
     /// Nil hides the Statistics button: history is off.
     var openStatistics: (@MainActor () -> Void)? = nil
     var providerOrder: [ProviderID] = ProviderID.allCases
+    var resetWarningLeadTime: ResetWarningLeadTime = .defaultSelection
     var maxHeight: CGFloat?
 
     var body: some View {
@@ -22,7 +23,8 @@ struct DashboardView: View {
         DashboardContentView(
             store: store,
             usageDisplayMode: $usageDisplayMode,
-            providerOrder: providerOrder
+            providerOrder: providerOrder,
+            resetWarningLeadTime: resetWarningLeadTime
         )
         .safeAreaBar(edge: .bottom, spacing: 0) {
             GlassEffectContainer(spacing: 10) {
@@ -177,6 +179,7 @@ struct DashboardContentView: View {
     @Bindable var store: UsageStore
     @Binding var usageDisplayMode: UsageDisplayMode
     var providerOrder: [ProviderID] = ProviderID.allCases
+    var resetWarningLeadTime: ResetWarningLeadTime = .defaultSelection
 
     var body: some View {
         VStack(spacing: 8) {
@@ -206,7 +209,8 @@ struct DashboardContentView: View {
                     ProviderSectionView(
                         state: state,
                         displayMode: usageDisplayMode,
-                        accountName: state.snapshot?.accountName
+                        accountName: state.snapshot?.accountName,
+                        resetWarningInterval: resetWarningLeadTime.interval
                     )
                     ForEach(state.snapshot?.otherAccounts ?? []) { account in
                         ProviderSectionView(
@@ -216,7 +220,8 @@ struct DashboardContentView: View {
                                 failure: account.failure
                             ),
                             displayMode: usageDisplayMode,
-                            accountName: account.name
+                            accountName: account.name,
+                            resetWarningInterval: resetWarningLeadTime.interval
                         )
                     }
                 }

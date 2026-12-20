@@ -83,9 +83,12 @@ AI Usage never renews Claude's login. Renewing rotates the refresh token, which
 retires the one Claude Code holds and logs Claude Code out, so the login is
 left to Claude Code. Past `expiresAt` (epoch milliseconds) the token is not
 sent, and a usage `401` or `403` turns the login down: the card keeps its last
-reading and says it is waiting for Claude Code to renew the login. A login
-that was turned down is sent again only after the same 15 minutes, and a new
-login in the Keychain or the credentials file is read at once. A login without
+reading and notes that the desktop app doesn't renew the login and to run
+`claude` in Terminal. Only a terminal `claude` CLI request renews the
+`Claude Code-credentials` Keychain item (Claude Code sessions in the Claude
+desktop app and local-only checks such as `claude auth status` do not update
+it). A login that was turned down is sent again only after the same 15 minutes,
+and a new login in the Keychain or the credentials file is read at once. A login without
 a refresh token can't be renewed, so once it expires the card asks you to log
 in again. The last reading and the `429` backoff belong to the login in use:
 an expired or turned-down copy in another source doesn't restart them, and
@@ -302,6 +305,16 @@ with `lsof -a -p`, and calls `RetrieveUserQuotaSummary` on `127.0.0.1` with the
 tool's CSRF token. The app passes its token as `--csrf_token`; `agy` hands it to
 the processes it starts as `ANTIGRAVITY_CSRF_TOKEN`. The loopback listener's
 self-signed certificate is trusted only for `127.0.0.1`.
+
+When Cloud Code and loopback both fail (for example, when the Keychain login is
+absent or expired, or when Cloud Code denies quota while Antigravity is closed)
+and Cloud Code was not rate-limited, AI Usage falls back to
+`agy --log-file /dev/null usage --json` if `agy` 1.5.22 or later is installed
+(at `~/.local/bin/agy` or in `PATH`). Only reports with `status: "SUCCESS"`,
+`command.name: "usage"`, zero model turns, and at least one usable bucket are
+accepted; any plan already learned from `loadCodeAssist` is kept. A signed-out
+CLI still reports the authentication failure, while a transient or unusable CLI
+report preserves the last reading when the Keychain login is absent.
 
 ### Z.ai
 
